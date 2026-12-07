@@ -1,0 +1,15 @@
+/node_modules/
+/.next/
+/.next-dev/
+/out/
+/data/
+/specs/
+/coverage/
+/test-results/
+/playwright-report/
+/playwright/.cache/
+*.tsbuildinfo
+next-env.d.ts
+.DS_Store
+.env*
+!.env.example
