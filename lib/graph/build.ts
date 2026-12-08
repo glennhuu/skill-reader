@@ -3,12 +3,12 @@ import { AnalysisResult } from "../schema/analysis";
 import type { RiskTag } from "../schema/analysis";
 import type { MainDraft, SubflowDraft } from "../schema/draft";
 import type { Usage } from "../llm/provider";
-import type { citationResolver } from "../validate/citations";
-import { accepted } from "../validate/citations";
+import type { blockCitationResolver } from "../validate/citations";
+import { accepted, resolveBlockCitations } from "../validate/citations";
 import { repairFlow } from "./repair";
 
 type Graph = AnalysisResult["graph"];
-type Resolve = ReturnType<typeof citationResolver>;
+type Resolve = ReturnType<typeof blockCitationResolver>;
 type Risk = z.infer<typeof RiskTag>;
 
 export function cleanText(value: string, limit: number) {
@@ -28,7 +28,7 @@ export function buildSkillGraph(base: AnalysisResult, draft: MainDraft,
   const zh = lang.startsWith("zh");
 
   for (const addition of draft.overview.riskAdditions) {
-    const hits = addition.citations.map(resolve).filter(accepted);
+    const hits = resolveBlockCitations(resolve, addition.citations, graph.main.file).filter(accepted);
     const label = cleanText(addition.label, 50);
     if (!hits.length || !label || risks.some((risk) => risk.label === label)) continue;
     risks.push({ id: "ai:" + risks.length, level: addition.level, label, source: "ai",
@@ -40,7 +40,7 @@ export function buildSkillGraph(base: AnalysisResult, draft: MainDraft,
       const subflowId = subflowFile && ids.get(subflowFile) || null;
       const missing = node.type === "subflow" && !subflowId;
       if (missing) warnings.push({ code: "UNKNOWN_SUBFLOW", message: flow.file + " · 找不到引用的子流程" });
-      const citations = node.citations.map(resolve);
+      const citations = resolveBlockCitations(resolve, node.citations, flow.file);
       const tool = node.tool ? cleanText(node.tool, 150) : null;
       const riskRefs = risks.filter((risk) => risk.hits.some((hit) =>
         hit.file === tool || (tool && tool.split(/\s+/).includes(hit.file)) ||
@@ -58,7 +58,10 @@ export function buildSkillGraph(base: AnalysisResult, draft: MainDraft,
         status: node.type === "start" || node.type === "end" || citations.some(accepted) ? "verified" as const : "unverified" as const };
     });
     return repairFlow({ ...flow, nodes, edges: source.edges.map((edge, index) => ({
-      ...edge, id: String(index), label: edge.label ? cleanText(edge.label, 100) : null, citations: edge.citations.map(resolve),
+      ...edge,
+      id: String(index),
+      label: edge.label ? cleanText(edge.label, 100) : null,
+      citations: edge.kind === "next" ? [] : resolveBlockCitations(resolve, edge.citations, flow.file),
     })) }, warnings, lang);
   }
 
@@ -68,22 +71,30 @@ export function buildSkillGraph(base: AnalysisResult, draft: MainDraft,
     if (source) return makeFlow({ ...flow, kind: source.kind, summary: cleanText(source.summary, 240) }, source);
     if (skipped.has(flow.file)) return { ...flow, notAnalyzed: true, nodes: [], edges: [] };
     warnings.push({ code: "SUBFLOW_DEGRADED", message: flow.file + " · 使用基础结构视图" });
-    return makeFlow(flow, { nodes: flow.nodes.map((node) => ({ ...node, subflowFile: null })), edges: flow.edges });
+    return repairFlow(flow, warnings, lang);
   });
   const overview = draft.overview;
   const citedText = (item: typeof overview.purpose, fallback: Graph["overview"]["purpose"]) => {
-    const citations = item.citations.map(resolve);
+    const citations = resolveBlockCitations(resolve, item.citations, graph.main.file);
     const text = cleanText(item.text, 500);
     return text && citations.some(accepted) ? { text, citations } :
       { ...fallback, text: cleanText(fallback.text, 500) };
   };
   const items = (input: typeof overview.inputs, baseline: Graph["overview"]["inputs"] = []) => {
     const merged = new Map<string, Graph["overview"]["inputs"][number]>();
-    for (const raw of [...baseline, ...input]) {
+    for (const raw of baseline) {
       const name = cleanText(raw.name, 100);
       if (!name) continue;
       const key = name.toLowerCase();
-      const citations = raw.citations.map(resolve);
+      const previous = merged.get(key);
+      merged.set(key, { ...raw, name, description: cleanText(raw.description, 350),
+        citations: [...(previous?.citations ?? []), ...raw.citations] });
+    }
+    for (const raw of input) {
+      const name = cleanText(raw.name, 100);
+      if (!name) continue;
+      const key = name.toLowerCase();
+      const citations = resolveBlockCitations(resolve, raw.citations, graph.main.file);
       const previous = merged.get(key);
       merged.set(key, { ...raw, name, description: cleanText(raw.description, 350),
         citations: [...(previous?.citations ?? []), ...citations] });

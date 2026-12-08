@@ -4,7 +4,7 @@ import { extractSkill } from "../llm/extract";
 import type { LLMProvider, Usage } from "../llm/provider";
 import { structureSkill } from "../structure";
 import { buildDegradedResult } from "./degraded";
-import { logAnalysisWarning } from "./log";
+import { logAnalysisInfo, logAnalysisWarning } from "./log";
 
 type Options = Parameters<typeof buildDegradedResult>;
 type Hooks = {
@@ -28,6 +28,15 @@ export async function runPipeline(fs: VirtualFS, entry: string, source: Options[
   hooks.structure?.(base);
   if (!provider) return base;
   const usage: Usage = { inputTokens: 0, outputTokens: 0 };
+  logAnalysisInfo({
+    analysisId: details.id,
+    target: { owner: source.owner, repo: source.repo, commitSha: source.canonicalCommitSha, skillPath: source.skillPath },
+    stage: "llm",
+    provider: provider.name,
+    model: provider.model,
+    file: entry,
+    note: "开始 AI 理解流程",
+  });
   try {
     const { draft, mapped, resolve, skipped } = await extractSkill({
       base, entry, fs, structure, provider, signal, usage,

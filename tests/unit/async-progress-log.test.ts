@@ -15,7 +15,7 @@ import { getDatabase } from "../../lib/db/results";
 import { parseEnv } from "../../lib/env";
 import { GitHubClient } from "../../lib/github/client";
 import type { VFile, VirtualFS } from "../../lib/ingest/files";
-import { createProvider, LLMHttpError } from "../../lib/llm/provider";
+import { createProvider, DraftValidationError, LLMHttpError } from "../../lib/llm/provider";
 
 const sha = "a".repeat(40);
 const treeSha = "c".repeat(40);
@@ -187,6 +187,7 @@ describe("Chinese backend error logging for /api/analyses", () => {
   });
 
   it("logs Chinese warning details when LLM fails and falls back to degraded view", async () => {
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const env = parseEnv({
       SITE_URL: "https://reader.test", DATABASE_URL: "file:test.db",
@@ -207,6 +208,11 @@ describe("Chinese backend error logging for /api/analyses", () => {
       provider,
     );
     expect(result.meta.degraded).toBe(true);
+    expect(info).toHaveBeenCalledWith(expect.stringContaining("[解析任务]"));
+    expect(info).toHaveBeenCalledWith(expect.stringContaining("任务=ana_llm_warn"));
+    expect(info).toHaveBeenCalledWith(expect.stringContaining("阶段=AI 理解流程"));
+    expect(info).toHaveBeenCalledWith(expect.stringContaining("模型=openai/gpt-4.1"));
+    expect(info).toHaveBeenCalledWith(expect.stringContaining("开始 AI 理解流程"));
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("[解析降级]"));
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("LLM 接口鉴权失败"));
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("Incorrect API key"));
@@ -218,5 +224,6 @@ describe("Chinese backend error logging for /api/analyses", () => {
     });
     expect(describeErrorInChinese(dnsError)).toContain("DNS 解析失败");
     expect(describeErrorInChinese(new LLMHttpError(429, "openai", "gpt-4.1", "quota exceeded"))).toContain("速率限制或账户额度不足");
+    expect(describeErrorInChinese(new DraftValidationError("$: output truncated at max_tokens", { inputTokens: 10, outputTokens: 8000 }, true))).toContain("max_tokens 上限被截断");
   });
 });

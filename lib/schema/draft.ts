@@ -1,13 +1,15 @@
 import { z } from "zod";
 
-import { Citation, EdgeKind, NodeType } from "./analysis";
+import { EdgeKind, NodeType } from "./analysis";
+
+const BlockIds = z.array(z.string());
 
 export const DraftNode = z.strictObject({
   id: z.string(),
   type: NodeType,
   title: z.string(),
   detail: z.string(),
-  citations: z.array(Citation.strict()),
+  citations: BlockIds,
   tool: z.string().nullable(),
   subflowFile: z.string().nullable(),
 });
@@ -17,7 +19,7 @@ export const DraftEdge = z.strictObject({
   to: z.string(),
   kind: EdgeKind,
   label: z.string().nullable(),
-  citations: z.array(Citation.strict()),
+  citations: BlockIds,
 });
 
 export const OverviewItem = z.strictObject({
@@ -25,10 +27,10 @@ export const OverviewItem = z.strictObject({
   description: z.string(),
   required: z.boolean().nullable(),
   form: z.enum(["file", "text", "data", "side_effect", "other"]).nullable(),
-  citations: z.array(Citation.strict()),
+  citations: BlockIds,
 });
 
-const CitedText = z.strictObject({ text: z.string(), citations: z.array(Citation.strict()) });
+const CitedText = z.strictObject({ text: z.string(), citations: BlockIds });
 
 export const DraftOverview = z.strictObject({
   purpose: CitedText,
@@ -41,7 +43,7 @@ export const DraftOverview = z.strictObject({
     level: z.enum(["high", "medium", "info"]),
     label: z.string(),
     reason: z.string(),
-    citations: z.array(Citation.strict()),
+    citations: BlockIds,
   })),
 });
 

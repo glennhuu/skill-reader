@@ -3,11 +3,43 @@ import { MainDraft, SubflowDraft } from "../schema/draft";
 import type { AnalysisResult } from "../schema/analysis";
 import type { VirtualFS } from "../ingest/files";
 import type { SkillStructure } from "../structure";
-import { accepted, citationResolver } from "../validate/citations";
+import { accepted, blockCitationResolver } from "../validate/citations";
 import { DraftValidationError, type LLMProvider, type Usage } from "./provider";
 import { estimateTokens, mainPrompt, planExtraction, systemPrompt } from "./prompt";
 
 const SubflowBatch = z.strictObject({ subflows: z.array(SubflowDraft) });
+const CitationRepairPatch = z.strictObject({
+  updates: z.array(z.strictObject({
+    id: z.string(),
+    citations: z.array(z.string()),
+    remove: z.boolean(),
+  })),
+});
+type RepairPatch = z.infer<typeof CitationRepairPatch>;
+
+function applyFlowPatch<F extends { nodes: MainDraft["nodes"]; edges: MainDraft["edges"] }>(
+  flow: F,
+  updates: Map<string, RepairPatch["updates"][number]>,
+): F {
+  const removed = new Set<string>();
+  const nodes: MainDraft["nodes"] = [];
+  for (const node of flow.nodes) {
+    const update = updates.get(node.id);
+    if (update?.remove) {
+      removed.add(node.id);
+      continue;
+    }
+    nodes.push(update ? { ...node, citations: update.citations } : node);
+  }
+  const edges = removed.size
+    ? flow.edges.filter((edge) => !removed.has(edge.from) && !removed.has(edge.to))
+    : flow.edges;
+  return { ...flow, nodes, edges };
+}
+
+function extractDocuments(prompt: string) {
+  return prompt.match(/<document\b[\s\S]*?<\/document>/g)?.join("\n") ?? prompt;
+}
 
 function mergeSections(sections: MainDraft[]): MainDraft {
   if (sections.length === 1) return sections[0];
@@ -71,45 +103,64 @@ export async function extractSkill(input: {
   const graph = base.graph;
   const system = systemPrompt(base.meta.lang);
   const plan = planExtraction(fs, structure, graph, entry, input.budget, base.meta.lang);
-  const resolve = citationResolver(fs);
+  const resolve = blockCitationResolver(plan.blocks);
   const track = (delta: Usage) => {
     usage.inputTokens += delta.inputTokens;
     usage.outputTokens += delta.outputTokens;
   };
 
-  async function generate<T>(name: string, schema: z.ZodType<T>, prompt: string, nodes: (draft: T) => MainDraft["nodes"],
-    onRetry?: (attempt: number) => void) {
+  async function generate<T>(
+    name: string,
+    schema: z.ZodType<T>,
+    prompt: string,
+    nodes: (draft: T) => MainDraft["nodes"],
+    patch: (draft: T, updates: Map<string, RepairPatch["updates"][number]>) => T,
+    onRetry?: (attempt: number, truncated: boolean) => void,
+  ) {
     let repair = "";
     let validationRetries = 0;
-    const call = async (extra = "") => {
+    const call = async <U>(callName: string, callSchema: z.ZodType<U>, basePrompt: string, maxRetries = 2) => {
       while (true) {
         signal?.throwIfAborted();
         try {
-          const result = await provider.generate({ name, schema, system, prompt: prompt + extra + repair, signal });
+          const result = await provider.generate({ name: callName, schema: callSchema, system, prompt: basePrompt + repair, signal });
           track(result.usage);
           return result.data;
         } catch (error) {
           if (!(error instanceof DraftValidationError)) throw error;
           input.schemaError?.();
           track(error.usage);
-          if (validationRetries++ >= 2) throw error;
-          onRetry?.(validationRetries);
-          repair = "\nYour previous output failed schema validation. Return the complete corrected response. Errors: " +
-            JSON.stringify(error.message);
+          if (validationRetries++ >= maxRetries) throw error;
+          onRetry?.(validationRetries, error.truncated);
+          repair = error.truncated
+            ? "\nYour previous output was truncated at the token limit. Return a complete, much more concise JSON response: " +
+              "merge minor actions into at most 12 high-level steps, keep each detail to one short sentence, and use at most 1 block ID per citation."
+            : "\nYour previous output failed schema validation. Return the complete corrected response. Errors: " +
+              JSON.stringify(error.message);
         }
       }
     };
     const business = (draft: T) => nodes(draft).filter(({ type }) => type !== "start" && type !== "end");
-    const failures = (draft: T) => business(draft).filter(({ citations }) => !citations.map(resolve).some(accepted));
-    const initial = await call();
+    const failures = (draft: T) => business(draft).filter(({ citations }) => !citations.some((id) => accepted(resolve(id, entry))));
+    const initial = await call(name, schema, prompt);
     const invalid = failures(initial);
     if (invalid.length <= business(initial).length * 0.3) return initial;
     try {
-      const corrected = await call("\nRepair the following unsupported nodes using real quotes or remove them. Return the complete draft. " +
-        JSON.stringify(invalid.slice(0, 40).map(({ id, citations }) => ({
-          id: id.slice(0, 100), invalidCitations: citations.slice(0, 3).map(({ file, startLine, endLine }) =>
-            ({ file: file.slice(0, 150), startLine, endLine })),
-        }))).replaceAll("<", "\\u003c"));
+      repair = "";
+      validationRetries = 0;
+      const repairPrompt = [
+        'Repair the following unsupported nodes using valid block IDs from the document (e.g. "B1") or mark remove: true if unsupported. Return only the CitationRepairPatch JSON for these nodes.',
+        JSON.stringify(invalid.slice(0, 40).map(({ id, title, detail, citations }) => ({
+          id: id.slice(0, 100),
+          title: title.slice(0, 100),
+          detail: detail.slice(0, 160),
+          invalidCitations: citations.slice(0, 3).map((cite) => cite.slice(0, 40)),
+        }))).replaceAll("<", "\\u003c"),
+        extractDocuments(prompt),
+      ].join("\n");
+      const result = await call("citation_repair", CitationRepairPatch, repairPrompt, 1);
+      const updates = new Map(result.updates.map((item) => [item.id, item]));
+      const corrected = patch(initial, updates);
       return failures(corrected).length <= invalid.length ? corrected : initial;
     } catch {
       signal?.throwIfAborted();
@@ -123,12 +174,21 @@ export async function extractSkill(input: {
   let next = 0;
   let finished = 0;
   const total = docs.length + plan.main.length;
-  progress?.(finished, total, { message: docs.length ? `准备分析 ${docs.length} 个引用文档与主流程` : `正在分析主流程 ${entry}` });
+  progress?.(finished, total, {
+    message: docs.length ? `正在并行分析主流程 ${entry} 与 ${docs.length} 个引用文档` : `正在分析主流程 ${entry}`,
+  });
   const mapOne = async (file: string, prompt: string) => {
     progress?.(finished, total, { file, message: `正在分析引用文档 ${file}` });
     try {
-      const result = await generate("subflow_draft", SubflowDraft, prompt, (draft) => draft.nodes,
-        (attempt) => progress?.(finished, total, { file, message: `引用文档 ${file} 输出校验重试（第 ${attempt} 次）` }));
+      const result = await generate(
+        "subflow_draft", SubflowDraft, prompt,
+        (draft) => draft.nodes,
+        (draft, updates) => applyFlowPatch(draft, updates),
+        (attempt, truncated) => progress?.(finished, total, {
+          file,
+          message: `引用文档 ${file} ${truncated ? "输出被截断，精简重试" : "输出校验重试"}（第 ${attempt} 次）`,
+        }),
+      );
       if (result.file === file) mapped.set(file, result);
     } catch (error) {
       signal?.throwIfAborted();
@@ -136,45 +196,68 @@ export async function extractSkill(input: {
     }
     progress?.(++finished, total, { file });
   };
-  if (docs.length === 2 && docs.reduce((tokens, doc) => tokens + estimateTokens(doc.prompt!), 0) < 4_000) {
-    progress?.(finished, total, { message: `正在批量分析 ${docs.length} 个引用文档` });
-    try {
-      const result = await generate("subflow_batch", SubflowBatch, [
-        "Extract a SubflowBatch. Return exactly one SubflowDraft per numbered document, keyed by its supplied relative file.",
-        ...docs.map(({ prompt }) => prompt),
-      ].join("\n"), (batch) => batch.subflows.flatMap((draft) => draft.nodes));
-      for (const draft of result.subflows) {
-        if (docs.some(({ file }) => draft.file === file)) mapped.set(draft.file, draft);
-      }
-    } catch (error) {
-      signal?.throwIfAborted();
-      input.subflowError?.(docs.map(({ file }) => file).join(", "), error);
-    }
-    await Promise.all(docs.map(({ file, prompt }) => {
-      if (!mapped.has(file)) return mapOne(file, prompt!);
-      progress?.(++finished, total, { file });
-    }));
-  } else {
-    await Promise.all(Array.from({ length: Math.min(3, docs.length) }, async () => {
-      for (let index = next++; index < docs.length; index = next++) {
+
+  const runSubflows = async () => {
+    if (!docs.length) return;
+    if (docs.length === 2 && docs.reduce((tokens, doc) => tokens + estimateTokens(doc.prompt!), 0) < 4_000) {
+      progress?.(finished, total, { message: `正在批量分析 ${docs.length} 个引用文档` });
+      try {
+        const result = await generate(
+          "subflow_batch", SubflowBatch,
+          [
+            "Extract a SubflowBatch. Return exactly one SubflowDraft per labeled document, keyed by its supplied relative file.",
+            ...docs.map(({ prompt }) => prompt),
+          ].join("\n"),
+          (batch) => batch.subflows.flatMap((draft) => draft.nodes),
+          (batch, updates) => ({ subflows: batch.subflows.map((draft) => applyFlowPatch(draft, updates)) }),
+          (attempt, truncated) => progress?.(finished, total, {
+            message: `批量引用文档${truncated ? "输出被截断，精简重试" : "输出校验重试"}（第 ${attempt} 次）`,
+          }),
+        );
+        for (const draft of result.subflows) {
+          if (docs.some(({ file }) => draft.file === file)) mapped.set(draft.file, draft);
+        }
+      } catch (error) {
         signal?.throwIfAborted();
-        const { file, prompt } = docs[index];
-        await mapOne(file, prompt!);
+        input.subflowError?.(docs.map(({ file }) => file).join(", "), error);
       }
-    }));
-  }
+      await Promise.all(docs.map(({ file, prompt }) => {
+        if (!mapped.has(file)) return mapOne(file, prompt!);
+        progress?.(++finished, total, { file });
+      }));
+    } else {
+      await Promise.all(Array.from({ length: Math.min(3, docs.length) }, async () => {
+        for (let index = next++; index < docs.length; index = next++) {
+          signal?.throwIfAborted();
+          const { file, prompt } = docs[index];
+          await mapOne(file, prompt!);
+        }
+      }));
+    }
+  };
+
+  const subflows = plan.docs.filter(({ prompt }) => prompt !== null).map(({ id, file, blockId, summary }) =>
+    ({ id, file, blockId, summary }));
+  const sections: MainDraft[] = [];
+  const runMain = async () => {
+    for (const [index, segment] of plan.main.entries()) {
+      const label = plan.main.length > 1 ? `主流程 ${entry}（第 ${index + 1}/${plan.main.length} 段）` : `主流程 ${entry}`;
+      progress?.(finished, total, { file: entry, message: `正在分析${label}` });
+      sections.push(await generate(
+        "main_draft", MainDraft,
+        mainPrompt({ graph, structure, entry, subflows, scripts: plan.scripts, ...segment }),
+        (draft) => draft.nodes,
+        (draft, updates) => applyFlowPatch(draft, updates),
+        (attempt, truncated) => progress?.(finished, total, {
+          file: entry,
+          message: `${label}${truncated ? "输出被截断，精简重试" : "输出校验重试"}（第 ${attempt} 次）`,
+        }),
+      ));
+      progress?.(++finished, total, { file: entry });
+    }
+  };
+
+  await Promise.all([runSubflows(), runMain()]);
   signal?.throwIfAborted();
-  const subflows = plan.docs.filter(({ prompt }) => prompt !== null).map(({ id, file }) =>
-    ({ id, file, summary: mapped.get(file)?.summary.slice(0, 160) ?? null }));
-  const sections = [];
-  for (const [index, segment] of plan.main.entries()) {
-    const label = plan.main.length > 1 ? `主流程 ${entry}（第 ${index + 1}/${plan.main.length} 段）` : `主流程 ${entry}`;
-    progress?.(finished, total, { file: entry, message: `正在分析${label}` });
-    sections.push(await generate("main_draft", MainDraft, mainPrompt({
-      graph, structure, entry, subflows, scripts: plan.scripts, ...segment,
-    }), (draft) => draft.nodes,
-    (attempt) => progress?.(finished, total, { file: entry, message: `${label}输出校验重试（第 ${attempt} 次）` })));
-    progress?.(++finished, total, { file: entry });
-  }
   return { draft: mergeSections(sections), mapped, resolve, skipped };
 }

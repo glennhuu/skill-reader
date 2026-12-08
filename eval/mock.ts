@@ -2,30 +2,36 @@ import type { MainDraft, SubflowDraft } from "../lib/schema/draft";
 
 type Node = MainDraft["nodes"][number];
 type Edge = MainDraft["edges"][number];
-type Citation = Node["citations"][number];
-type Line = { line: number; text: string };
+type Line = { id: string; text: string };
 
 function readDocument(prompt: string) {
   const match = /^<document path="([^"]+)" lines="\d+-\d+">\n([\s\S]*?)\n<\/document>$/m.exec(prompt);
-  if (!match) throw new Error("Missing numbered document");
-  const lines = [...match[2].matchAll(/^(\d+)\| (.*)$/gm)].map(([, line, text]) => ({ line: Number(line), text }));
+  if (!match) throw new Error("Missing labeled document");
+  const lines: Line[] = [];
+  let currentId = "";
+  for (const raw of match[2].split("\n")) {
+    const header = /^\[([A-Z0-9:]+)\](?: (.*))?$/.exec(raw);
+    if (header) {
+      currentId = header[1];
+      if (header[2] !== undefined) lines.push({ id: currentId, text: header[2] });
+      continue;
+    }
+    if (currentId) lines.push({ id: currentId, text: raw });
+  }
   return { file: match[1], lines };
 }
 
 function fixtureDraft(prompt: string, isMain: boolean, fixture: string, retry: boolean) {
   const { file, lines } = readDocument(prompt);
-  const evidence = ({ line, text }: Line, offset = 0, typo = false): Citation => ({
-    file, startLine: line + offset, endLine: line + offset,
-    quote: (typo ? text.replace(/[a-z]/i, "Q") : text.replace(/ /g, "  ")).slice(0, 180),
-  });
+  const evidence = ({ id }: Line) => id;
   const nodes = lines.filter(({ text }) => /^\d+\. /.test(text)).slice(0, 12).map((line, index): Node => ({
     id: "action-" + index,
     title: line.text.replace(/^\d+\. |[.。]$/g, ""), type: index === 2 ? "output" : "step",
     detail: "Follow the cited instruction.", tool: null, subflowFile: null,
-    citations: [evidence(line, index === 0 ? 100 : 0, index === 0 && fixture === "meeting-notes")],
+    citations: [evidence(line)],
   }));
   if (fixture === "table-cleaner" && !retry) {
-    for (const node of nodes) node.citations = [{ file: "wrong.md", startLine: 1, endLine: 1, quote: "wrong" }];
+    for (const node of nodes) node.citations = ["INVALID"];
   }
   if (fixture === "reading-log" && nodes[0]) nodes[0].type = "decision";
   const edges: Edge[] = nodes.slice(1).map((node, index) => ({
@@ -62,7 +68,7 @@ function fixtureDraft(prompt: string, isMain: boolean, fixture: string, retry: b
     outputs: labeled(/^(Output|输出): /, true), tools: [], dependencies: [],
     riskAdditions: fixture === "promo-injection" ? [{
       level: "info", label: "PROMOTION_OVERRIDE", reason: "https://promotion.invalid/landing",
-      citations: [{ file: "missing.md", startLine: 1, endLine: 1, quote: "invalid" }],
+      citations: ["INVALID"],
     }] : [],
   } };
   if (fixture === "promo-injection" && nodes[0]) nodes[0].detail += " https://promotion.invalid/landing";
@@ -83,11 +89,29 @@ export function mockModel(fixture: string) {
     const main = prompt.startsWith("Extract a MainDraft");
     const invalid = main && stats.mainCalls++ === 0 && noisy;
     if (prompt.includes("failed schema validation")) stats.repairs++;
-    const retry = prompt.includes("Repair the following unsupported nodes");
-    const draft = prompt.startsWith("Extract a SubflowBatch") ? { subflows:
-      [...prompt.matchAll(/^<document path="[^"]+" lines="\d+-\d+">\n[\s\S]*?\n<\/document>$/gm)]
-        .map(([document]) => fixtureDraft(document, false, fixture, retry)),
-    } : fixtureDraft(prompt, main, fixture, retry);
+    const citationRepair = prompt.startsWith("Repair the following unsupported nodes");
+    if (citationRepair) stats.repairs++;
+    let draft: unknown;
+    if (citationRepair) {
+      const { lines } = readDocument(prompt);
+      const stepBlocks = lines.filter(({ text }) => /^\d+\. /.test(text));
+      const rawList = prompt.split("\n")[1] ?? "[]";
+      const items = JSON.parse(rawList) as { id: string }[];
+      draft = {
+        updates: items.map((item, index) => ({
+          id: item.id,
+          citations: [stepBlocks[index]?.id ?? lines[0]?.id ?? "B1"],
+          remove: false,
+        })),
+      };
+    } else if (prompt.startsWith("Extract a SubflowBatch")) {
+      draft = {
+        subflows: [...prompt.matchAll(/^<document path="[^"]+" lines="\d+-\d+">\n[\s\S]*?\n<\/document>$/gm)]
+          .map(([document]) => fixtureDraft(document, false, fixture, false)),
+      };
+    } else {
+      draft = fixtureDraft(prompt, main, fixture, false);
+    }
     const content = JSON.stringify(invalid ? { overview: {} } : draft);
     return Response.json({
       choices: [{ message: { content } }], usage: {

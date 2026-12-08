@@ -2,6 +2,7 @@ import type { z } from "zod";
 import { splitLines } from "../discover";
 import type { VirtualFS } from "../ingest/files";
 import type { Citation, ResolvedCitation } from "../schema/analysis";
+import type { DocumentBlock } from "../structure";
 
 type Raw = z.infer<typeof Citation>;
 type Resolved = z.infer<typeof ResolvedCitation>;
@@ -85,6 +86,70 @@ function fuzzy(text: string, quote: string) {
 }
 
 export const accepted = (citation: Resolved) => citation.status !== "invalid";
+
+function normalizeBlockId(raw: string) {
+  return raw.trim().replace(/^\[+|\]+$/g, "").trim().toUpperCase();
+}
+
+export function blockCitationResolver(blocks: Iterable<DocumentBlock>) {
+  const index = new Map<string, DocumentBlock>();
+  for (const block of blocks) index.set(block.id.toUpperCase(), block);
+  const rangePattern = /^([A-Z0-9:]+)\s*(?:-|\.\.)\s*([A-Z0-9:]+)$/;
+
+  return (rawId: string, fallbackFile: string): Resolved => {
+    const id = normalizeBlockId(rawId);
+    const direct = index.get(id);
+    if (direct) {
+      return {
+        file: direct.file,
+        startLine: direct.startLine,
+        endLine: direct.endLine,
+        quote: direct.text.slice(0, 200),
+        status: "valid",
+        originalRange: null,
+      };
+    }
+    const range = rangePattern.exec(id);
+    if (range) {
+      const start = index.get(range[1]);
+      const end = index.get(range[2]);
+      if (start && end && start.file === end.file && start.startLine <= end.endLine && end.endLine - start.startLine < 60) {
+        return {
+          file: start.file,
+          startLine: start.startLine,
+          endLine: end.endLine,
+          quote: start.text.slice(0, 200),
+          status: "valid",
+          originalRange: null,
+        };
+      }
+    }
+    return {
+      file: fallbackFile,
+      startLine: 1,
+      endLine: 1,
+      quote: rawId.slice(0, 200),
+      status: "invalid",
+      originalRange: null,
+    };
+  };
+}
+
+export function resolveBlockCitations(
+  resolve: ReturnType<typeof blockCitationResolver>,
+  ids: string[],
+  fallbackFile: string,
+): Resolved[] {
+  const seen = new Set<string>();
+  const resolved: Resolved[] = [];
+  for (const rawId of ids) {
+    const key = normalizeBlockId(rawId);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    resolved.push(resolve(rawId, fallbackFile));
+  }
+  return resolved;
+}
 
 export function citationResolver(fs: VirtualFS) {
   const cache = new Map<string, ReturnType<typeof indexFile>>();

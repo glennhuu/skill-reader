@@ -105,7 +105,9 @@ export function describeErrorInChinese(error: unknown): string {
 
   if (error instanceof DraftValidationError) {
     const summary = error.message.replace(/\s+/g, " ").trim().slice(0, 300);
-    return `模型输出未通过结构化 JSON/Schema 校验（${summary}）`;
+    return error.truncated
+      ? `模型输出达到 max_tokens 上限被截断（${summary}）`
+      : `模型输出未通过结构化 JSON/Schema 校验（${summary}）`;
   }
 
   const system = translateSystemCause(error);
@@ -144,6 +146,12 @@ export function logAnalysisError(context: AnalysisLogContext, error: unknown) {
   const reason = describeErrorInChinese(error);
   const note = context.note ? `；说明=${context.note}` : "";
   console.error(`${prefix} ${meta ? meta + " " : ""}错误码=${code} 原因=${reason}${note}`);
+}
+
+export function logAnalysisInfo(context: AnalysisLogContext) {
+  const meta = formatContext(context);
+  const note = context.note ? `${meta ? "；" : ""}说明=${context.note}` : "";
+  console.info(`[解析任务]${meta || note ? " " : ""}${meta}${note}`);
 }
 
 export function logAnalysisWarning(context: AnalysisLogContext, error: unknown) {

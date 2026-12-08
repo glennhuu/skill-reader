@@ -16,15 +16,20 @@ describe("environment configuration", () => {
       JOB_CONCURRENCY: " 4 ",
       OPENAI_API_KEY: "",
       ANTHROPIC_BASE_URL: " ",
+      LLM_SERVICE_TIER: "  ",
     });
     expect(parsed).toMatchObject({
       DATABASE_URL: resolve("data/skill-reader.db"),
       GITHUB_TIMEOUT_MS: 60000,
       JOB_CONCURRENCY: 4,
+      JOB_TIMEOUT_MS: 300000,
+      LLM_MAX_OUTPUT_TOKENS: 8000,
       LLM_PROVIDER: "openai",
+      LLM_SERVICE_TIER: undefined,
       OPENAI_API_KEY: undefined,
       ANTHROPIC_BASE_URL: undefined,
     });
+    expect(parseEnv({ ...required, LLM_SERVICE_TIER: " fast " }).LLM_SERVICE_TIER).toBe("fast");
     expect(parseEnv({ ...required, GITHUB_TIMEOUT_MS: "120000" }).GITHUB_TIMEOUT_MS).toBe(120000);
     expect("CONTENT_LANG" in parsed).toBe(false);
   });

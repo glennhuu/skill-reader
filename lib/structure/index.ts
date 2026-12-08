@@ -62,6 +62,109 @@ export function citation(file: string, lines: string[], startLine: number, endLi
   };
 }
 
+export type DocumentBlock = {
+  id: string;
+  file: string;
+  startLine: number;
+  endLine: number;
+  text: string;
+};
+
+const headingLine = /^\s{0,3}#{1,6}(?:\s|$)/;
+const fenceLine = /^\s{0,3}(`{3,}|~{3,})/;
+const listItemLine = /^\s*(?:[-*+]|\d+[.)])\s+/;
+const thematicBreakLine = /^\s{0,3}(?:[-*_]\s*){3,}$/;
+const tableRowLine = /^\s*\|/;
+
+function isBlockBoundary(line: string) {
+  return headingLine.test(line) || fenceLine.test(line) || listItemLine.test(line) ||
+    thematicBreakLine.test(line) || tableRowLine.test(line);
+}
+
+export function segmentBlocks(file: string, content: string, prefix = "B"): DocumentBlock[] {
+  const lines = splitLines(content);
+  const blocks: DocumentBlock[] = [];
+  const push = (startIdx: number, endIdx: number) => {
+    blocks.push({
+      id: prefix + (blocks.length + 1),
+      file,
+      startLine: startIdx + 1,
+      endLine: endIdx + 1,
+      text: lines.slice(startIdx, endIdx + 1).join("\n"),
+    });
+  };
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    if (!line.trim()) {
+      i++;
+      continue;
+    }
+    if (i === 0 && line.trim() === "---") {
+      let end = -1;
+      for (let j = 1; j < lines.length; j++) {
+        const trimmed = lines[j].trim();
+        if (trimmed === "---" || trimmed === "...") {
+          end = j;
+          break;
+        }
+      }
+      if (end > 0) {
+        push(0, end);
+        i = end + 1;
+        continue;
+      }
+    }
+    const fence = fenceLine.exec(line);
+    if (fence) {
+      const marker = fence[1][0];
+      const close = new RegExp(`^\\s{0,3}${marker}{${fence[1].length},}\\s*$`);
+      let j = i + 1;
+      while (j < lines.length && !close.test(lines[j])) j++;
+      const end = j < lines.length ? j : lines.length - 1;
+      push(i, end);
+      i = end + 1;
+      continue;
+    }
+    if (headingLine.test(line)) {
+      push(i, i);
+      i++;
+      continue;
+    }
+    if (thematicBreakLine.test(line)) {
+      i++;
+      continue;
+    }
+    if (listItemLine.test(line)) {
+      const start = i++;
+      while (i < lines.length && lines[i].trim() !== "" && !isBlockBoundary(lines[i]) && i - start < 10) i++;
+      push(start, i - 1);
+      continue;
+    }
+    if (tableRowLine.test(line)) {
+      const start = i++;
+      while (i < lines.length && tableRowLine.test(lines[i]) && i - start < 12) i++;
+      push(start, i - 1);
+      continue;
+    }
+    const start = i++;
+    while (i < lines.length && lines[i].trim() !== "" && !isBlockBoundary(lines[i]) && i - start < 10) i++;
+    push(start, i - 1);
+  }
+  return blocks;
+}
+
+export function blockDocument(path: string, blocks: DocumentBlock[]) {
+  const escapedPath = path.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+  const first = blocks[0]?.startLine ?? 1;
+  const last = blocks.at(-1)?.endLine ?? first;
+  const body = blocks.map((block) => {
+    const escaped = block.text.replace(/<(?=\/?document\b)/gi, "&lt;");
+    return escaped.includes("\n") ? `[${block.id}]\n${escaped}` : `[${block.id}] ${escaped}`;
+  }).join("\n");
+  return `<document path="${escapedPath}" lines="${first}-${last}">\n${body}\n</document>`;
+}
+
 export function numberedDocument(path: string, content: string, start = 1) {
   const lines = splitLines(content);
   const escapedPath = path.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
