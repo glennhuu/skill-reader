@@ -134,7 +134,7 @@ test("blocks crawlers, seeds a reusable result, and verifies public entry points
   await expect(page.locator('script[type="application/ld+json"]')).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: "面包屑导航" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Skill 概览" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "执行流程（文字版）" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "执行流程（AI 总结）" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "文件结构" })).toBeVisible();
   const html = await result!.text();
   expect(html).not.toContain("ORIGINAL_FILE_API_ONLY_LINE");

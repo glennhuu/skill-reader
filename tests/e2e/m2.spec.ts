@@ -23,7 +23,7 @@ test("streams a live analysis, renders its evidence and reuses a successful resu
   await expect(page.getByText("由 AI 根据原文生成，点击任意内容可核对原文依据")).toBeVisible();
   await expect(page.getByText("基础结构视图（未启用 AI 解析）")).toHaveCount(0);
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "index, follow");
-  await expect(page.getByRole("heading", { name: "执行流程（文字版）" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "执行流程（AI 总结）" })).toBeVisible();
   const flow = page.getByRole("region", { name: "流程与分支图" });
   const evidence = page.getByRole("region", { name: "原文依据" });
   await flow.getByRole("button", { name: /如果已扫描/ }).click();

@@ -128,6 +128,7 @@ test("requires explicit action on direct visits and links flow, risks, and sourc
   await expect(page).toHaveURL(skill);
   await expect(page.getByRole("heading", { level: 1, name: "PDF Reader" })).toBeVisible();
   await expect(page.getByText("基础结构视图（未启用 AI 解析）")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "文档章节大纲" })).toBeVisible();
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex");
   expect(await (await request.get(skill)).text()).not.toContain("ORIGINAL_FILE_API_ONLY_LINE");
 

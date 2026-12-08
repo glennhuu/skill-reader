@@ -45,6 +45,15 @@ export function replyLLM(payload, milestone = false) {
       triggers: { text: "处理扫描版报告", citations: [ocr] },
       inputs: [], outputs: [], dependencies: [], tools: [], riskAdditions: [],
     },
+    plainFlow: {
+      summary: "拿到你的 PDF 报告后，先判断是否需要核对扫描版 OCR 说明，再按表单指南调用脚本填好字段并输出最终文件。",
+      steps: [
+        "先检查报告是不是扫描件：如果是扫描件，先查看 OCR 说明并找你确认；否则直接进入表单准备。",
+        "按照 references/forms.md 表单指南，准备并核对允许填写的字段。",
+        "运行本地脚本 scripts/fill.py 填写表单（若填写失败则按异常路径输出当前结果，需要重新核对时回到开头再次检查）。",
+        "生成并交付填写完成后的表单报告文件。",
+      ],
+    },
   };
   const subflow = { file: "references/forms.md", kind: "procedure", summary: "准备并验证字段",
     nodes: [step("prepare", "准备字段", "step", guide)], edges: [] };

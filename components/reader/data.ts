@@ -1,3 +1,4 @@
+import { derivePlainFlow } from "@/lib/graph/traverse";
 import type { AnalysisResult } from "@/lib/schema/analysis";
 
 type Citation = AnalysisResult["graph"]["main"]["nodes"][number]["citations"][number];
@@ -17,11 +18,15 @@ function flowForReader(flow: Flow) {
 
 export function resultForReader({ analysisId, source, meta, graph }: AnalysisResult) {
   const overview = graph.overview;
+  const plainFlow = graph.plainFlow ?? (meta.degraded ? null : derivePlainFlow({
+    purpose: overview.purpose.text, main: graph.main, subflows: graph.subflows, lang: meta.lang,
+  }));
   return {
     analysisId, source, updatedAt: meta.updatedAt, meta: { degraded: meta.degraded },
     graph: {
       main: flowForReader(graph.main),
       subflows: graph.subflows.map(flowForReader),
+      plainFlow,
       files: graph.files,
       warnings: graph.warnings,
       overview: {

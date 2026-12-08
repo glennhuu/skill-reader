@@ -6,6 +6,7 @@ import type { Usage } from "../llm/provider";
 import type { blockCitationResolver } from "../validate/citations";
 import { accepted, resolveBlockCitations } from "../validate/citations";
 import { repairFlow } from "./repair";
+import { derivePlainFlow } from "./traverse";
 
 type Graph = AnalysisResult["graph"];
 type Resolve = ReturnType<typeof blockCitationResolver>;
@@ -15,6 +16,14 @@ export function cleanText(value: string, limit: number) {
   return value.replace(/[\p{Cc}\p{Cf}]/gu, " ")
     .replace(/<(script|style)\b[^>]*>.*?<\/\1>/gi, "").replace(/<[^>]*>/g, "")
     .replace(/\b(?:https?:\/\/|www\.)[^\s<>)]+/gi, "").replace(/\s+/gu, " ").trim().slice(0, limit);
+}
+
+function cleanPlainStep(value: string, limit: number) {
+  const stripped = value.replace(
+    /^\s*(?:(?:第[一二三四五六七八九十\d]+[步条]\s*[：:、.]?\s*)|(?:step\s+\d+\s*[:.)-]?\s*)|(?:\(?\d+[.、)）]\s*)|(?:[-*•]\s*))+?/i,
+    "",
+  );
+  return cleanText(stripped, limit);
 }
 
 export function buildSkillGraph(base: AnalysisResult, draft: MainDraft,
@@ -113,6 +122,18 @@ export function buildSkillGraph(base: AnalysisResult, draft: MainDraft,
     dependencies: items(overview.dependencies, graph.overview.dependencies),
     tools: items(overview.tools, graph.overview.tools),
   };
+  const fallbackPlain = derivePlainFlow({
+    purpose: resolvedOverview.purpose.text, main, subflows, lang,
+  });
+  const plainSummary = cleanText(draft.plainFlow.summary, 300) || fallbackPlain.summary;
+  const plainSteps = draft.plainFlow.steps
+    .map((step) => cleanPlainStep(step, 300))
+    .filter(Boolean)
+    .slice(0, 6);
+  const plainFlow = {
+    summary: plainSummary,
+    steps: plainSteps.length > 0 ? plainSteps : fallbackPlain.steps,
+  };
   onGraph?.();
   return AnalysisResult.parse({
     ...base,
@@ -121,6 +142,6 @@ export function buildSkillGraph(base: AnalysisResult, draft: MainDraft,
       stats: { ...usage, durationMs, nodes: nodes.length, subflows: subflows.length,
         decisions: nodes.filter(({ type }) => type === "decision").length,
         verifiedRatio: business.length ? business.filter(({ status }) => status === "verified").length / business.length : 1 } },
-    graph: { ...graph, main, subflows, risks, warnings, overview: resolvedOverview },
+    graph: { ...graph, main, subflows, plainFlow, risks, warnings, overview: resolvedOverview },
   });
 }

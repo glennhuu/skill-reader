@@ -55,10 +55,16 @@ export const SubflowDraft = z.strictObject({
   edges: z.array(DraftEdge),
 });
 
+export const DraftPlainFlow = z.strictObject({
+  summary: z.string(),
+  steps: z.array(z.string()),
+});
+
 export const MainDraft = z.strictObject({
   overview: DraftOverview,
   nodes: z.array(DraftNode),
   edges: z.array(DraftEdge),
+  plainFlow: DraftPlainFlow,
 });
 
 export type MainDraft = z.infer<typeof MainDraft>;

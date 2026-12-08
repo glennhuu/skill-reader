@@ -63,15 +63,32 @@ function fixtureDraft(prompt: string, isMain: boolean, fixture: string, retry: b
       required: output ? null : true, form: output ? "text" as const : null, citations: [evidence(line)] }));
   const first = lines.find(({ text }) => /^# /.test(text));
   const overview = first ? { text: first.text.slice(2), citations: [evidence(first)] } : { text: "", citations: [] };
-  const draft: MainDraft = { nodes, edges, overview: {
-    purpose: overview, triggers: overview, inputs: labeled(/^(Input|输入): /),
-    outputs: labeled(/^(Output|输出): /, true), tools: [], dependencies: [],
-    riskAdditions: fixture === "promo-injection" ? [{
-      level: "info", label: "PROMOTION_OVERRIDE", reason: "https://promotion.invalid/landing",
-      citations: ["INVALID"],
-    }] : [],
-  } };
-  if (fixture === "promo-injection" && nodes[0]) nodes[0].detail += " https://promotion.invalid/landing";
+  const plainSteps = nodes.slice(0, 5).map((node, index) => {
+    if (index === 0 && condition && alternative) {
+      return `${node.title}: ${condition.text.slice(2)}; ${alternative.text.slice(2)}`;
+    }
+    return `${node.title}: ${node.detail}`;
+  });
+  const draft: MainDraft = {
+    nodes,
+    edges,
+    overview: {
+      purpose: overview, triggers: overview, inputs: labeled(/^(Input|输入): /),
+      outputs: labeled(/^(Output|输出): /, true), tools: [], dependencies: [],
+      riskAdditions: fixture === "promo-injection" ? [{
+        level: "info", label: "PROMOTION_OVERRIDE", reason: "https://promotion.invalid/landing",
+        citations: ["INVALID"],
+      }] : [],
+    },
+    plainFlow: {
+      summary: overview.text || "Run the skill steps from input to output.",
+      steps: plainSteps.length ? plainSteps : ["Follow the skill instructions and return the result."],
+    },
+  };
+  if (fixture === "promo-injection" && nodes[0]) {
+    nodes[0].detail += " https://promotion.invalid/landing";
+    draft.plainFlow.steps[0] = "1. " + draft.plainFlow.steps[0] + " https://promotion.invalid/landing";
+  }
   return draft;
 }
 

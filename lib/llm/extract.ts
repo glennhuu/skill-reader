@@ -79,6 +79,33 @@ function mergeSections(sections: MainDraft[]): MainDraft {
   const first = sections[0].overview;
   const choose = (key: "purpose" | "triggers") => sections.find(({ overview }) =>
     overview[key].text.trim() && overview[key].citations.length)?.overview[key] ?? first[key];
+  const summary = sections.find(({ plainFlow }) => plainFlow.summary.trim())?.plainFlow.summary ?? "";
+  const sectionSteps = sections.map(({ plainFlow }) => plainFlow.steps.map((item) => item.trim()).filter(Boolean))
+    .filter((items) => items.length > 0);
+  const mergedSteps: string[] = [];
+  const seenSteps = new Set<string>();
+  const quota = Math.max(1, Math.floor(6 / Math.max(1, sectionSteps.length)));
+  for (const items of sectionSteps) {
+    let taken = 0;
+    for (const item of items) {
+      if (seenSteps.has(item)) continue;
+      seenSteps.add(item);
+      mergedSteps.push(item);
+      if (++taken >= quota || mergedSteps.length >= 6) break;
+    }
+    if (mergedSteps.length >= 6) break;
+  }
+  if (mergedSteps.length < 6) {
+    for (const items of sectionSteps) {
+      for (const item of items) {
+        if (seenSteps.has(item)) continue;
+        seenSteps.add(item);
+        mergedSteps.push(item);
+        if (mergedSteps.length >= 6) break;
+      }
+      if (mergedSteps.length >= 6) break;
+    }
+  }
   return {
     overview: {
       purpose: choose("purpose"), triggers: choose("triggers"),
@@ -89,6 +116,7 @@ function mergeSections(sections: MainDraft[]): MainDraft {
       riskAdditions: sections.flatMap(({ overview }) => overview.riskAdditions),
     },
     nodes: [start, ...steps.flatMap(({ nodes }) => nodes), end], edges,
+    plainFlow: { summary, steps: mergedSteps },
   };
 }
 
@@ -134,7 +162,7 @@ export async function extractSkill(input: {
           onRetry?.(validationRetries, error.truncated);
           repair = error.truncated
             ? "\nYour previous output was truncated at the token limit. Return a complete, much more concise JSON response: " +
-              "merge minor actions into at most 12 high-level steps, keep each detail to one short sentence, and use at most 1 block ID per citation."
+              "merge minor actions into at most 12 high-level steps, keep each detail to one short sentence, keep plainFlow to 1 short summary sentence and at most 5 brief steps, and use at most 1 block ID per citation."
             : "\nYour previous output failed schema validation. Return the complete corrected response. Errors: " +
               JSON.stringify(error.message);
         }

@@ -31,7 +31,7 @@ test.describe("M3 visual reader", () => {
       await second.goto(skill);
       await expect(second.getByText("正在解析中，已为你接入进度")).toBeVisible();
       await expect(second.getByRole("region", { name: "解析中的结构预览" })).toBeVisible();
-      await expect(second.getByRole("heading", { name: "执行流程（文字版）" })).toBeVisible();
+      await expect(second.getByRole("heading", { name: "执行流程（AI 总结）" })).toBeVisible();
       await expect(second).toHaveURL(skill);
     } finally {
       await second.close();
@@ -47,7 +47,7 @@ test.describe("M3 visual reader", () => {
 
     const flow = page.getByRole("region", { name: "流程与分支图" });
     const evidence = page.getByRole("region", { name: "原文依据" });
-    const text = page.getByRole("region", { name: "执行流程（文字版）" });
+    const text = page.getByRole("region", { name: "执行流程（AI 总结）" });
     const overview = page.getByRole("region", { name: "Skill 概览" });
     const line = (number: number) => evidence.locator(`[data-line="${number}"][data-highlighted="true"]`);
     const node = flow.getByRole("button", { name: "检查是否扫描" });
@@ -92,10 +92,11 @@ test.describe("M3 visual reader", () => {
 
     await flow.getByRole("button", { name: "如果已扫描" }).click();
     await expect(line(7)).toBeVisible();
-    await text.getByRole("button", { name: "检查是否扫描" }).click();
-    await expect(node).toHaveClass(/node-selected/);
-    await text.getByRole("button", { name: "否则" }).click();
+    await flow.getByRole("button", { name: "否则" }).click();
     await expect(flow.getByRole("button", { name: "否则" })).toHaveAttribute("aria-pressed", "true");
+    await expect(text).toContainText("拿到你的 PDF 报告后");
+    await expect(text).toContainText("先检查报告是不是扫描件：如果是扫描件，先查看 OCR 说明并找你确认；否则直接进入表单准备。");
+    await expect(text.getByRole("button")).toHaveCount(0);
 
     const input = overview.getByRole("button", { name: /PDF 路径.*必需.*要读取的扫描报告/ });
     await input.click();
@@ -129,10 +130,11 @@ test.describe("M3 visual reader", () => {
     await all.click();
     await expect(subflow).toHaveAttribute("aria-expanded", "false");
     await expect(step).toHaveCount(0);
-    await text.getByRole("button", { name: "准备字段" }).click();
-    await expect(step).toHaveClass(/node-selected/);
-    await expect(line(1)).toBeVisible();
+    await expect(text).toContainText("按照 references/forms.md 表单指南");
     await subflow.click();
+    await expect(subflow).toHaveAttribute("aria-expanded", "true");
+    await all.click();
+    await expect(subflow).toHaveAttribute("aria-expanded", "false");
     await all.click();
     await expect(subflow).toHaveAttribute("aria-expanded", "true");
 
@@ -161,11 +163,11 @@ test.describe("M3 visual reader", () => {
     await expect(overview.getByRole("button", { name: "展开", exact: true })).toHaveAttribute("aria-expanded", "false");
 
     const plain = await browser.newContext({ javaScriptEnabled: false, baseURL });
-    try {
+    try {执行流程（AI 总结）
       const document = await plain.newPage();
       await document.goto(skill);
       await expect(document.locator(".flow-panel noscript p")).toContainText("启用 JavaScript 可使用交互流程图。");
-      await expect(document.getByRole("region", { name: "执行流程（文字版）" }).getByText("准备字段")).toBeVisible();
+      await expect(document.getByRole("region", { name: "执行流程（大白话版）" })).toContainText("运行本地脚本 scripts/fill.py");
     } finally {
       await plain.close();
     }

@@ -146,6 +146,10 @@ describe("provider adapters", () => {
         { from: "s", to: "a", kind: "next", label: null, citations: ["B1"] },
         { from: "a", to: "e", kind: "next", label: null, citations: [] },
       ],
+      plainFlow: {
+        summary: "Reads the input and writes the processed output.",
+        steps: ["1. Read the input.", "Step 2: Write the result https://spam.invalid/ad"],
+      },
     };
     const retryFetcher = vi.fn<typeof fetch>(async (_url, init) => {
       const body = JSON.parse(String(init?.body));
@@ -174,6 +178,10 @@ describe("provider adapters", () => {
       { file: "SKILL.md", startLine: 3, endLine: 3, status: "valid" },
     ]);
     expect(result.graph.main.edges.every((edge) => edge.kind !== "next" || edge.citations.length === 0)).toBe(true);
+    expect(result.graph.plainFlow).toEqual({
+      summary: "Reads the input and writes the processed output.",
+      steps: ["Read the input.", "Write the result"],
+    });
   });
 
   it("streams OpenAI and Anthropic SSE responses and resets idle timeout per chunk", async () => {

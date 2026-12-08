@@ -7,7 +7,7 @@ import type { CSSProperties } from "react";
 import { orderedSteps } from "@/lib/graph/traverse";
 import type { ReaderResult } from "./data";
 import { EvidencePanel, type EvidenceSelection } from "./evidence";
-import { childFlow, edgeEvidence, instanceId, nodeEvidence, riskEvidence, riskLevels, type Flow } from "./flow-data";
+import { childFlow, instanceId, riskEvidence, riskLevels, type Flow } from "./flow-data";
 import { FlowSkeleton } from "./flow-skeleton";
 import { Icon } from "./icon";
 import { clearInApp } from "./navigation";
@@ -126,36 +126,21 @@ export function ResultWorkspace({ result }: { result: ReaderResult }) {
     return keys;
   }, [graph.main, subflows]);
 
-  function selectText(item: EvidenceSelection, groups: string[]) {
-    if (groups.length) setExpanded((current) => groups.every((id) => current.has(id)) ? current : new Set([...current, ...groups]));
-    select(item);
-  }
-
-  function renderSteps(flow: Flow, path: string[] = [], ancestors: string[] = [], groups: string[] = []) {
+  function renderOutline(flow: Flow, ancestors: string[] = []) {
     return <ol>{orderedSteps(flow).map((node) => {
-      const item = nodeEvidence(node, path);
       const child = childFlow(node, ancestors, subflows);
-      const branches = flow.edges.filter((edge) => edge.from === node.id && edge.label);
-      return <li key={item.id}>
-        <button type="button" aria-pressed={view.selected?.id === item.id}
-          onClick={() => selectText(item, groups)}>{node.title}</button>
-        {branches.length > 0 && <ul>{branches.map((edge) => {
-          const condition = edgeEvidence(edge, flow, path);
-          const otherwise = /^(?:否则|else\b|otherwise\b)/i.test(edge.label!);
-          return <li key={edge.id}>
-            <button type="button" aria-pressed={view.selected?.id === condition.id} onClick={() => selectText(condition, groups)}>
-              {otherwise || /^如果/.test(edge.label!) ? edge.label : `如果${edge.label}`}
-            </button>{condition.detail ? `，则${condition.detail}` : ""}
-          </li>;
-        })}</ul>}
-        {child && (child.notAnalyzed ? <p>未分析（过长/超出输入预算）</p> :
-          child.kind === "reference" || !child.nodes.length ? child.summary && <p>{child.summary}</p> :
-            renderSteps(child, [...path, node.id], [...ancestors, child.id], [...groups, item.id]))}
+      return <li key={node.id}>
+        <span>{node.title}</span>{node.detail ? <small className="muted">（{node.detail}）</small> : null}
+        {child && (child.notAnalyzed ? <p className="muted">未分析（过长/超出输入预算）</p> :
+          child.kind === "reference" || !child.nodes.length ? child.summary && <p className="muted">{child.summary}</p> :
+            renderOutline(child, [...ancestors, child.id]))}
       </li>;
     })}</ol>;
   }
 
   const allExpanded = expandKeys.length > 0 && expandKeys.every((id) => expanded.has(id));
+  const plainFlow = !result.meta.degraded ? graph.plainFlow : null;
+  const textFlowHeading = plainFlow ? "执行流程（AI 总结）" : "文档章节大纲";
   return <div className="result-content" onKeyDown={(event) => { if (event.key === "Escape") clear(); }}>
     <Overview graph={graph} selected={view.selected} select={select} />
     <div className="result-workspace" ref={workspace} style={{ "--reader-split": `${split}fr`, "--reader-other": `${100 - split}fr` } as CSSProperties}>
@@ -163,7 +148,7 @@ export function ResultWorkspace({ result }: { result: ReaderResult }) {
         <FlowCanvas panel={flowPanel} main={graph.main} subflows={subflows} expanded={expanded} risks={graph.risks} selected={view.selected}
           select={select} clear={clear} toggle={toggle} allExpanded={allExpanded}
           toggleAll={() => setExpanded(new Set(allExpanded ? [] : expandKeys))} />
-        <noscript><p className="padded">启用 JavaScript 可使用交互流程图。下方提供文字版执行流程。</p></noscript>
+        <noscript><p className="padded">启用 JavaScript 可使用交互流程图。下方提供{textFlowHeading}。</p></noscript>
       </section>
       <div className="workspace-divider" role="separator" tabIndex={0} aria-label="调整流程图与原文宽度" aria-orientation="vertical"
         aria-valuemin={40} aria-valuemax={70} aria-valuenow={Math.round(split)}
@@ -183,9 +168,12 @@ export function ResultWorkspace({ result }: { result: ReaderResult }) {
       <EvidencePanel result={result} selected={view.selected} revision={view.revision} mobileOpen={view.mobileOpen}
         close={() => setView((current) => ({ ...current, mobileOpen: false }))} />
     </div>
-    <section className="reader-card padded text-flow" aria-label="执行流程（文字版）">
-      <h2>执行流程（文字版）</h2>
-      {renderSteps(graph.main)}
+    <section className="reader-card padded text-flow" aria-label={textFlowHeading}>
+      <h2>{textFlowHeading}</h2>
+      {plainFlow ? <>
+        {plainFlow.summary && <p className="text-flow-summary">{plainFlow.summary}</p>}
+        <ol>{plainFlow.steps.map((step, index) => <li key={index}>{step}</li>)}</ol>
+      </> : renderOutline(graph.main)}
     </section>
     {graph.warnings.length > 0 && <details className="reader-card padded warnings">
       <summary>解析提示（{graph.warnings.length}）</summary>

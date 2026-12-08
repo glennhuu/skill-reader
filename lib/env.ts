@@ -53,7 +53,7 @@ const envSchema = storageSchema.extend({
   JOB_TIMEOUT_MS: positiveInt.default(300000),
   MAX_FILES: positiveInt.default(2000),
   MAX_SKILL_BYTES: positiveInt.default(52428800),
-  PIPELINE_VERSION: z.string().default("2"),
+  PIPELINE_VERSION: z.string().default("3"),
 });
 
 function readEnv<T>(schema: z.ZodType<T>, raw: Environment): T {

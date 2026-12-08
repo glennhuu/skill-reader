@@ -2,10 +2,14 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test, vi } from "vitest";
 
+import { resultForReader } from "../../components/reader/data";
 import { instanceId, type Flow, type Step } from "../../components/reader/flow-data";
 import { layoutFlow } from "../../components/reader/flow-layout";
+import { ResultWorkspace } from "../../components/reader/result";
 import { syntaxTokens } from "../../components/reader/syntax";
+import { buildDegradedResult } from "../../lib/analysis/degraded";
 import { issueSelectionTokens, verifyAnalysisToken } from "../../lib/analysis/token";
+import type { VFile, VirtualFS } from "../../lib/ingest/files";
 
 function node(id: string, type: Step["type"] = "step", subflowId: string | null = null): Step {
   return { id, type, subflowId, title: id, detail: "", citations: [], status: "verified", tool: null, riskRefs: [] };
@@ -90,6 +94,48 @@ describe("M3 reader", () => {
     } finally {
       vi.unstubAllEnvs();
     }
+  });
+
+  test("renders plain-language flow without click buttons, falls back for legacy results, and shows chapter outline when degraded", () => {
+    const content = "# Demo Skill\n\n## Check input\nIf scanned, run OCR.\n\n## Produce report\nWrite summary.";
+    const fs: VirtualFS = {
+      files: new Map<string, VFile>([[
+        "SKILL.md",
+        { path: "SKILL.md", content, kind: "text", size: Buffer.byteLength(content), sha256: "hash", truncated: false },
+      ]]),
+    };
+    const degraded = buildDegradedResult(
+      fs,
+      "SKILL.md",
+      { owner: "Example", repo: "Skills", canonicalCommitSha: "a".repeat(40), treeSha: "b".repeat(40), skillPath: "" },
+      { id: "ana_1", lang: "zh-CN", pipelineVersion: "3", createdAt: new Date(), updatedAt: new Date(), durationMs: 5 },
+    );
+    const degradedHtml = renderToStaticMarkup(createElement(ResultWorkspace, { result: resultForReader(degraded) }));
+    expect(degradedHtml).toContain("<h2>文档章节大纲</h2>");
+    expect(degradedHtml).not.toContain("执行流程（AI 总结）");
+
+    const analyzed = {
+      ...degraded,
+      meta: { ...degraded.meta, degraded: false, llmProvider: "openai", llmModel: "mock" },
+      graph: {
+        ...degraded.graph,
+        plainFlow: {
+          summary: "拿到文件后先检查是否为扫描件，再生成汇总报告。",
+          steps: ["先检查输入文件：如果是扫描件就先跑 OCR；否则直接提取正文。", "整理提取结果并输出最终汇总报告。"],
+        },
+      },
+    };
+    const analyzedHtml = renderToStaticMarkup(createElement(ResultWorkspace, { result: resultForReader(analyzed) }));
+    expect(analyzedHtml).toContain("<h2>执行流程（AI 总结）</h2>");
+    expect(analyzedHtml).toContain("拿到文件后先检查是否为扫描件，再生成汇总报告。");
+    expect(analyzedHtml).toContain("先检查输入文件：如果是扫描件就先跑 OCR；否则直接提取正文。");
+    const textSection = analyzedHtml.split('aria-label="执行流程（AI 总结）"')[1]?.split("</section>")[0] ?? "";
+    expect(textSection).not.toContain("<button");
+
+    const legacy = resultForReader({ ...analyzed, graph: { ...analyzed.graph, plainFlow: null } });
+    expect(legacy.graph.plainFlow?.steps.length).toBeGreaterThan(0);
+    const legacyHtml = renderToStaticMarkup(createElement(ResultWorkspace, { result: legacy }));
+    expect(legacyHtml).toContain("<h2>执行流程（AI 总结）</h2>");
   });
 });
 

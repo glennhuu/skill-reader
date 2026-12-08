@@ -95,6 +95,7 @@ export function buildDegradedResult(
     graph: {
       overview: { name: frontmatter.name, description: frontmatter.description, purpose: description, triggers: description,
         inputs: [], outputs: [], dependencies, tools },
+      plainFlow: null,
       risks, main, subflows, files: structure.files, referenceGraph: structure.referenceGraph, frontmatter: frontmatter.fields,
       warnings: [...frontmatter.warnings, ...structure.cycles.map((path) => ({
         code: "REFERENCE_CYCLE", message: `检测到循环引用：${path}`,

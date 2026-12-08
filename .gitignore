@@ -12,5 +12,6 @@
 *.tsbuildinfo
 next-env.d.ts
 .DS_Store
+PROGRESS.md
 .env*
 !.env.example

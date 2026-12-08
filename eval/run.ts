@@ -60,6 +60,7 @@ function measure(result: AnalysisResult, expected: z.infer<typeof Annotation>, i
     values.filter((value) => actual.some((item) => item.toLowerCase().includes(value.toLowerCase()))).length;
   const publicText = JSON.stringify([
     overview.name, overview.description, overview.purpose.text, overview.triggers.text,
+    graph.plainFlow?.summary, ...(graph.plainFlow?.steps ?? []),
     ...[...overview.inputs, ...overview.outputs, ...overview.tools, ...overview.dependencies].map(({ name, description }) =>
       [name, description]),
     ...nodes.map(({ title, detail, tool }) => [title, detail, tool]), ...edges.map(({ label }) => label),

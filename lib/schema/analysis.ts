@@ -68,6 +68,11 @@ export const ResolvedOverviewItem = z.object({
 
 const CitedText = z.object({ text: z.string(), citations: z.array(ResolvedCitation) });
 
+export const PlainFlow = z.object({
+  summary: z.string(),
+  steps: z.array(z.string()),
+});
+
 export const SkillGraph = z.object({
   overview: z.object({
     name: z.string(),
@@ -79,6 +84,7 @@ export const SkillGraph = z.object({
     dependencies: z.array(ResolvedOverviewItem),
     tools: z.array(ResolvedOverviewItem),
   }),
+  plainFlow: PlainFlow.nullable().default(null),
   risks: z.array(RiskTag),
   main: Flow,
   subflows: z.array(Flow),

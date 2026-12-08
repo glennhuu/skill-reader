@@ -202,6 +202,12 @@ a.skill-card:hover { border-color: var(--light-primary); }
 .overview-tile ul { display: grid; gap: var(--gutter-xs); padding-inline-start: 1em; list-style: disc; color: var(--light-on-surface-variant); }
 .overview-tile li button { text-align: left; font-family: var(--mono); }
 .overview-tile li button:hover { color: var(--light-primary-container); }
+.overview-three .overview-tile { display: flex; flex-direction: column; max-height: 240px; }
+.overview-three .overview-tile h3 { flex: none; }
+.overview-three .overview-tile ul {
+  min-height: 0; overflow-y: auto; align-content: start;
+  margin: -5px; padding-block: 5px; padding-inline: calc(1em + 5px) 6px;
+}
 .risks { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gutter-sm); font-size: 12px; color: var(--light-on-surface-variant); }
 .risk { display: inline-flex; align-items: center; gap: var(--gutter-xs); border-radius: var(--radius-pill); padding: 4px 16px; font-weight: 600; transition: opacity 150ms ease-out; }
 .risk:hover { opacity: 0.8; }
@@ -228,10 +234,16 @@ a.skill-card:hover { border-color: var(--light-primary); }
 .flow-node > .icon { color: var(--light-primary); font-size: 16px; }
 .flow-node small { display: block; color: var(--light-primary-container); font-size: 12px; font-weight: 500; }
 .flow-node.flow-unverified { border-style: dashed; }
-.text-flow ol { list-style: decimal; padding-inline-start: 1.5rem; }
+.text-flow { display: grid; gap: var(--gutter-sm); font-size: 15px; line-height: 1.65; }
+.text-flow h2 { font-size: 16px; font-weight: 700; }
+.text-flow-summary {
+  padding: 10px 14px; background: var(--neutral-subpanel); border-left: 3px solid var(--light-primary);
+  border-radius: 0 var(--radius) var(--radius) 0; color: var(--light-on-surface); font-size: 14px; line-height: 1.6;
+}
+.text-flow ol { list-style: decimal; padding-inline-start: 1.5rem; display: grid; gap: 6px; }
 .text-flow ul { list-style: disc; padding-inline-start: 1.5rem; }
-.text-flow li { margin-block: .35rem; }
-.text-flow button { cursor: pointer; text-align: start; text-decoration: underline; text-underline-offset: .2em; }
+.text-flow li { padding-inline-start: 2px; overflow-wrap: anywhere; }
+.text-flow li::marker { color: var(--light-primary-container); font-weight: 600; }
 .node-selected { border-color: var(--light-primary); box-shadow: 0 0 0 2px #02807e, 0 4px 12px -4px #02807e29; }
 .workspace-footer {
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--gutter-md); min-height: 42px;
@@ -288,7 +300,7 @@ a.skill-card:hover { border-color: var(--light-primary); }
 .overview-tile li button { width: 100%; font-family: var(--body); }
 .overview-tile .badge { margin-inline-start: 6px; }
 .overview-item-detail { display: block; color: var(--light-on-surface-variant); }
-.overview [aria-pressed="true"], .text-flow [aria-pressed="true"], .graph-edge-label[aria-pressed="true"] {
+.overview [aria-pressed="true"], .graph-edge-label[aria-pressed="true"] {
   outline: 2px solid var(--light-primary); outline-offset: 2px;
 }
 .graph-stage { width: 100%; height: clamp(460px, 67vh, 760px); background: var(--neutral-subpanel); }
