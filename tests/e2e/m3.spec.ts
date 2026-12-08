@@ -67,7 +67,16 @@ test.describe("M3 visual reader", () => {
     await flow.getByRole("button", { name: "放大" }).click();
     await expect(viewport).not.toHaveAttribute("style", transform!);
     await flow.getByRole("button", { name: "缩小" }).click();
-    await flow.getByRole("button", { name: "适应画布" }).click();
+    const stage = flow.locator(".graph-stage");
+    const inlineBounds = await stage.boundingBox();
+    await flow.getByRole("button", { name: "全屏画布" }).click();
+    const exitFullscreen = flow.getByRole("button", { name: "退出全屏" });
+    await expect(exitFullscreen).toBeVisible();
+    await expect(page.locator(".flow-panel:fullscreen")).toBeVisible();
+    await expect.poll(async () => (await stage.boundingBox())?.width ?? 0).toBeGreaterThan(inlineBounds!.width);
+    await exitFullscreen.click();
+    await expect(flow.getByRole("button", { name: "全屏画布" })).toBeVisible();
+    await expect.poll(async () => (await stage.boundingBox())?.width).toBe(inlineBounds!.width);
     await expect(flow.locator(".edge-loop")).toHaveText("重新核对");
     await expect(flow.locator(".edge-error")).toHaveText("填写失败");
     await expect(flow.locator('.react-flow__edge-path[style*="stroke-dasharray"]')).toHaveCount(1);

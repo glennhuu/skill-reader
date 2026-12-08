@@ -94,6 +94,7 @@ export function ResultWorkspace({ result }: { result: ReaderResult }) {
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [split, setSplit] = useState(60);
   const workspace = useRef<HTMLDivElement>(null);
+  const flowPanel = useRef<HTMLElement>(null);
   const subflows = useMemo(() => new Map(graph.subflows.map((flow) => [flow.id, flow])), [graph.subflows]);
 
   useEffect(clearInApp, []);
@@ -158,8 +159,8 @@ export function ResultWorkspace({ result }: { result: ReaderResult }) {
   return <div className="result-content" onKeyDown={(event) => { if (event.key === "Escape") clear(); }}>
     <Overview graph={graph} selected={view.selected} select={select} />
     <div className="result-workspace" ref={workspace} style={{ "--reader-split": `${split}fr`, "--reader-other": `${100 - split}fr` } as CSSProperties}>
-      <section className="reader-card flow-panel" aria-label="流程与分支图">
-        <FlowCanvas main={graph.main} subflows={subflows} expanded={expanded} risks={graph.risks} selected={view.selected}
+      <section ref={flowPanel} className="reader-card flow-panel" aria-label="流程与分支图">
+        <FlowCanvas panel={flowPanel} main={graph.main} subflows={subflows} expanded={expanded} risks={graph.risks} selected={view.selected}
           select={select} clear={clear} toggle={toggle} allExpanded={allExpanded}
           toggleAll={() => setExpanded(new Set(allExpanded ? [] : expandKeys))} />
         <noscript><p className="padded">启用 JavaScript 可使用交互流程图。下方提供文字版执行流程。</p></noscript>

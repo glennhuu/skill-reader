@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import {
   Background, BaseEdge, EdgeLabelRenderer, Handle, MarkerType, MiniMap, Position, ReactFlow,
   type Edge, type EdgeProps, type Node, type NodeProps, type ReactFlowInstance,
@@ -77,11 +77,14 @@ const nodeTypes = { skillStep: SkillStep };
 const edgeTypes = { skillEdge: SkillEdge };
 const legend = [["step", "步骤"], ["branch", "分支"], ["folder", "子流程"], ["tool", "工具"], ["warning", "未验证"]] as const;
 
-export default function FlowCanvas({ main, subflows, expanded, risks, selected, select, clear, toggle, toggleAll, allExpanded }: {
+export default function FlowCanvas({ panel, main, subflows, expanded, risks, selected, select, clear, toggle, toggleAll, allExpanded }: {
+  panel: RefObject<HTMLElement | null>;
   main: Flow; subflows: Map<string, Flow>; expanded: Set<string>; risks: Risk[]; selected: EvidenceSelection | null;
   select: Selection; clear: () => void; toggle: (id: string) => void; toggleAll: () => void; allExpanded: boolean;
 }) {
   const [minimap, setMinimap] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [fullscreenError, setFullscreenError] = useState("");
   const [instance, setInstance] = useState<ReactFlowInstance<CanvasNode, CanvasEdge> | null>(null);
   const stage = useRef<HTMLDivElement>(null);
   const motion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 220;
@@ -108,7 +111,25 @@ export default function FlowCanvas({ main, subflows, expanded, risks, selected, 
         { padding: 0.035, duration: motion() });
     });
     return () => cancelAnimationFrame(frame);
-  }, [arrangement, instance]);
+  }, [arrangement, fullscreen, instance]);
+
+  useEffect(() => {
+    const syncFullscreen = () => setFullscreen(document.fullscreenElement === panel.current);
+    document.addEventListener("fullscreenchange", syncFullscreen);
+    return () => document.removeEventListener("fullscreenchange", syncFullscreen);
+  }, [panel]);
+
+  async function toggleFullscreen() {
+    const element = panel.current;
+    if (!element) return;
+    setFullscreenError("");
+    try {
+      if (document.fullscreenElement === element) await document.exitFullscreen();
+      else await element.requestFullscreen();
+    } catch {
+      setFullscreenError("无法切换全屏模式");
+    }
+  }
 
   function navigate(event: KeyboardEvent) {
     if (!["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) return;
@@ -138,12 +159,13 @@ export default function FlowCanvas({ main, subflows, expanded, risks, selected, 
   }
 
   const unverified = [main, ...subflows.values()].reduce((count, flow) => count + flow.nodes.filter(isUnverified).length, 0);
+  const fullscreenLabel = fullscreen ? "退出全屏" : "全屏画布";
   return <>
     <header className="workspace-bar">
       <h2><Icon name="tree" />流程与分支图</h2>
       <div className="flow-tools">
-        <button type="button" className="tool-button" title="适应画布" aria-label="适应画布"
-          onClick={() => void instance?.fitView({ padding: 0.1, duration: motion() })}><Icon name="fit" /></button>
+        <button type="button" className="tool-button" title={fullscreenLabel} aria-label={fullscreenLabel}
+          onClick={toggleFullscreen}><Icon name={fullscreen ? "minimize" : "maximize"} /></button>
         <button type="button" className="tool-button" title="缩小" aria-label="缩小"
           onClick={() => void instance?.zoomOut({ duration: motion() })}><Icon name="minus" /></button>
         <button type="button" className="tool-button" title="放大" aria-label="放大"
@@ -154,11 +176,12 @@ export default function FlowCanvas({ main, subflows, expanded, risks, selected, 
           onClick={() => setMinimap((value) => !value)}><Icon name="tree" /></button>
       </div>
     </header>
+    {fullscreenError && <p className="graph-warning" role="status">{fullscreenError}</p>}
     {unverified > 0 && <p className="graph-warning"><Icon name="warning" />{unverified} 个节点未能定位原文</p>}
     <div className="graph-stage" ref={stage} onKeyDown={navigate}>
       <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} onInit={setInstance}
         onlyRenderVisibleElements={false} nodesDraggable={false} nodesConnectable={false} elementsSelectable={false}
-        disableKeyboardA11y minZoom={0.025} maxZoom={2} zoomOnScroll={false} panOnDrag
+        disableKeyboardA11y minZoom={0.025} maxZoom={2} zoomOnScroll panOnDrag
         fitView fitViewOptions={{ padding: 0.07, maxZoom: 1 }} onPaneClick={clear}>
         <Background gap={20} color="#dce6e5" />
         {minimap && <MiniMap ariaLabel="流程小地图" pannable zoomable />}
