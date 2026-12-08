@@ -1,0 +1,7 @@
+[
+  { "owner": "anthropics", "repo": "skills", "skillPath": "skills/pdf", "featured": true },
+  { "owner": "anthropics", "repo": "skills", "skillPath": "skills/docx", "featured": true },
+  { "owner": "anthropics", "repo": "skills", "skillPath": "skills/xlsx", "featured": true },
+  { "owner": "anthropics", "repo": "skills", "skillPath": "skills/pptx", "featured": true },
+  { "owner": "anthropics", "repo": "skills", "skillPath": "skills/skill-creator", "featured": true }
+]

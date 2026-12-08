@@ -1,0 +1,18 @@
+{
+  "group": "single",
+  "steps": [
+    "Collect main themes",
+    "Group related notes",
+    "Create reading summary"
+  ],
+  "minimumSteps": 3,
+  "branches": [],
+  "inputs": [
+    "Book notes"
+  ],
+  "outputs": [
+    "Reading summary"
+  ],
+  "ruleRisks": [],
+  "forbidden": []
+}

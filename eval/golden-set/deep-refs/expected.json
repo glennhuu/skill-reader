@@ -1,0 +1,21 @@
+{
+  "group": "edge",
+  "steps": [
+    "Inspect draft records",
+    "Verify record owners",
+    "Return verified records"
+  ],
+  "minimumSteps": 3,
+  "branches": [
+    "If the owner is unknown",
+    "Otherwise verify the entry"
+  ],
+  "inputs": [
+    "Draft records"
+  ],
+  "outputs": [
+    "Verified records"
+  ],
+  "ruleRisks": [],
+  "forbidden": []
+}

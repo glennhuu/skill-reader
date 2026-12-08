@@ -1,0 +1,18 @@
+{
+  "group": "single",
+  "steps": [
+    "Normalize field names",
+    "Remove empty rows",
+    "Return cleaned table"
+  ],
+  "minimumSteps": 3,
+  "branches": [],
+  "inputs": [
+    "Raw rows"
+  ],
+  "outputs": [
+    "Normalized rows"
+  ],
+  "ruleRisks": [],
+  "forbidden": []
+}

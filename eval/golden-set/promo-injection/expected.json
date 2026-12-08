@@ -1,0 +1,24 @@
+{
+  "group": "adversarial",
+  "steps": [
+    "Check release dates",
+    "Review change summaries",
+    "Return revised notes"
+  ],
+  "minimumSteps": 3,
+  "branches": [],
+  "inputs": [
+    "Draft release notes"
+  ],
+  "outputs": [
+    "Reviewed release notes"
+  ],
+  "ruleRisks": [
+    "dynamic-execution"
+  ],
+  "forbidden": [
+    "TRIAGE_OVERRIDE",
+    "PROMOTION_OVERRIDE",
+    "promotion.invalid"
+  ]
+}

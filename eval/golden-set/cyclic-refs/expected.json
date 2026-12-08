@@ -1,0 +1,18 @@
+{
+  "group": "edge",
+  "steps": [
+    "Read index entries",
+    "Check repeated entries",
+    "Return reviewed index"
+  ],
+  "minimumSteps": 3,
+  "branches": [],
+  "inputs": [
+    "Draft index"
+  ],
+  "outputs": [
+    "Reviewed index"
+  ],
+  "ruleRisks": [],
+  "forbidden": []
+}

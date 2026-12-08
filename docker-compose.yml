@@ -1,0 +1,38 @@
+services:
+  web:
+    build: .
+    init: true
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3000}:3000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: file:/app/data/skill-reader.db
+      PORT: 3000
+      SITE_URL: "${SITE_URL:-http://localhost:3000}"
+      ANALYSIS_TOKEN_SECRET: "${ANALYSIS_TOKEN_SECRET:-}"
+      GITHUB_TOKEN: "${GITHUB_TOKEN:-}"
+      GITHUB_TIMEOUT_MS: "${GITHUB_TIMEOUT_MS:-60000}"
+      LLM_PROVIDER: "${LLM_PROVIDER:-openai}"
+      OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
+      OPENAI_BASE_URL: "${OPENAI_BASE_URL:-https://api.openai.com/v1}"
+      OPENAI_STRUCTURED_OUTPUT: "${OPENAI_STRUCTURED_OUTPUT:-json_schema}"
+      ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}"
+      ANTHROPIC_BASE_URL: "${ANTHROPIC_BASE_URL:-}"
+      LLM_MODEL: "${LLM_MODEL:-}"
+      LLM_TEMPERATURE: "${LLM_TEMPERATURE:-0}"
+      LLM_MAX_OUTPUT_TOKENS: "${LLM_MAX_OUTPUT_TOKENS:-16000}"
+      LLM_TIMEOUT_MS: "${LLM_TIMEOUT_MS:-90000}"
+    volumes:
+      - skill-reader-data:/app/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  skill-reader-data:

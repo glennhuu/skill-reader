@@ -1,0 +1,18 @@
+{
+  "group": "multi",
+  "steps": [
+    "Group similar items",
+    "Assign stable labels",
+    "Return label list"
+  ],
+  "minimumSteps": 3,
+  "branches": [],
+  "inputs": [
+    "Item list"
+  ],
+  "outputs": [
+    "Label list"
+  ],
+  "ruleRisks": [],
+  "forbidden": []
+}

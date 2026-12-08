@@ -11,19 +11,22 @@ const required = {
 
 describe("environment configuration", () => {
   it("applies defaults and treats blank optional values as absent", () => {
-    expect(parseEnv({
+    const parsed = parseEnv({
       ...required,
       JOB_CONCURRENCY: " 4 ",
       OPENAI_API_KEY: "",
       ANTHROPIC_BASE_URL: " ",
-    })).toMatchObject({
+    });
+    expect(parsed).toMatchObject({
       DATABASE_URL: resolve("data/skill-reader.db"),
-      CONTENT_LANG: "zh-CN",
+      GITHUB_TIMEOUT_MS: 60000,
       JOB_CONCURRENCY: 4,
       LLM_PROVIDER: "openai",
       OPENAI_API_KEY: undefined,
       ANTHROPIC_BASE_URL: undefined,
     });
+    expect(parseEnv({ ...required, GITHUB_TIMEOUT_MS: "120000" }).GITHUB_TIMEOUT_MS).toBe(120000);
+    expect("CONTENT_LANG" in parsed).toBe(false);
   });
 
   it("reports missing required values together and points to the example", () => {

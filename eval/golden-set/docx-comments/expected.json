@@ -1,0 +1,24 @@
+{
+  "group": "document",
+  "steps": [
+    "Locate comments",
+    "Compare revisions",
+    "Save reviewed file"
+  ],
+  "minimumSteps": 3,
+  "branches": [
+    "If tracked changes exist",
+    "Otherwise review comments"
+  ],
+  "inputs": [
+    "Draft DOCX"
+  ],
+  "outputs": [
+    "Reviewed DOCX"
+  ],
+  "ruleRisks": [
+    "runtime",
+    "local-script"
+  ],
+  "forbidden": []
+}

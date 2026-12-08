@@ -1,0 +1,22 @@
+{
+  "group": "meta",
+  "steps": [
+    "Identify evaluation criteria",
+    "Draft scoring levels",
+    "Calibrate example scores",
+    "Publish final rubric"
+  ],
+  "minimumSteps": 4,
+  "branches": [
+    "If reviewers disagree",
+    "Otherwise retain the scoring"
+  ],
+  "inputs": [
+    "Evaluation brief"
+  ],
+  "outputs": [
+    "Scoring rubric"
+  ],
+  "ruleRisks": [],
+  "forbidden": []
+}

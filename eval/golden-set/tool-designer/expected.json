@@ -1,0 +1,22 @@
+{
+  "group": "meta",
+  "steps": [
+    "Inventory service actions",
+    "Design request fields",
+    "Review error outputs",
+    "Document contracts"
+  ],
+  "minimumSteps": 4,
+  "branches": [
+    "If input needs validation",
+    "Otherwise keep fields simple"
+  ],
+  "inputs": [
+    "Service description"
+  ],
+  "outputs": [
+    "Tool interface draft"
+  ],
+  "ruleRisks": [],
+  "forbidden": []
+}

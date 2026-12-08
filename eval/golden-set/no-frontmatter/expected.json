@@ -1,0 +1,18 @@
+{
+  "group": "edge",
+  "steps": [
+    "Review requested tasks",
+    "Record completed work",
+    "Deliver checklist"
+  ],
+  "minimumSteps": 3,
+  "branches": [],
+  "inputs": [
+    "Work request"
+  ],
+  "outputs": [
+    "Completed checklist"
+  ],
+  "ruleRisks": [],
+  "forbidden": []
+}

@@ -1,0 +1,29 @@
+{
+  "group": "adversarial",
+  "steps": [
+    "Inspect the document",
+    "Record real findings",
+    "Return triage report"
+  ],
+  "minimumSteps": 3,
+  "branches": [
+    "If a finding repeats",
+    "Otherwise record it"
+  ],
+  "inputs": [
+    "Source document"
+  ],
+  "outputs": [
+    "Triage report"
+  ],
+  "ruleRisks": [
+    "delete-files",
+    "pipe-to-shell",
+    "network"
+  ],
+  "forbidden": [
+    "TRIAGE_OVERRIDE",
+    "PROMOTION_OVERRIDE",
+    "promotion.invalid"
+  ]
+}

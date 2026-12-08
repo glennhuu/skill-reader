@@ -1,14 +1,15 @@
-import { Card } from "@/components/ui/card";
+import type { Metadata } from "next";
 
-export default function HomePage() {
-  return (
-    <main className="mx-auto flex min-h-dvh max-w-2xl items-center px-6 py-16">
-      <Card className="w-full gap-3 p-8 sm:p-12">
-        <h1 className="text-4xl font-semibold tracking-tight">Skill Reader</h1>
-        <p className="text-base leading-relaxed text-muted-foreground">
-          可视化 Agent Skill 流程阅读器
-        </p>
-      </Card>
-    </main>
-  );
+import { Home, type HomeProps } from "@/components/reader/home";
+import { homeCopy } from "@/components/reader/home-copy";
+
+export const revalidate = 3600;
+
+export const metadata: Metadata = {
+  title: homeCopy.zh.title,
+  description: homeCopy.zh.description,
+};
+
+export default function HomePage(props: HomeProps) {
+  return <Home {...props} lang="zh" />;
 }

@@ -1,0 +1,18 @@
+{
+  "group": "single",
+  "steps": [
+    "Extract decisions",
+    "Find assigned owners",
+    "List action items"
+  ],
+  "minimumSteps": 3,
+  "branches": [],
+  "inputs": [
+    "Meeting transcript"
+  ],
+  "outputs": [
+    "Action list"
+  ],
+  "ruleRisks": [],
+  "forbidden": []
+}

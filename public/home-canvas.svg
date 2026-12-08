@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <linearGradient id="ribbon-front" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#C3EBE4"></stop>
+          <stop offset="60%" stop-color="#AADFD6"></stop>
+          <stop offset="100%" stop-color="#8FD0C6"></stop>
+        </linearGradient>
+        <linearGradient id="ribbon-fold" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#5BAEA5"></stop>
+          <stop offset="55%" stop-color="#76C2B9"></stop>
+          <stop offset="100%" stop-color="#98D6CD"></stop>
+        </linearGradient>
+        <linearGradient id="ribbon-tail" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#BBE6DE"></stop>
+          <stop offset="100%" stop-color="#9CDAD0"></stop>
+        </linearGradient>
+        <filter id="ribbon-shadow" x="-15%" y="-15%" width="130%" height="130%">
+          <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#02807E" flood-opacity="0.10"></feDropShadow>
+        </filter>
+      </defs>
+
+      <!-- Two-tone color-blocking: sweeping #EBF7FD organic shape on the right -->
+      <path d="M 520 900 C 660 640, 960 360, 1440 210 L 1440 900 Z" fill="#EBF7FD"></path>
+
+      <!-- Subtle top-left whisper tint for balance -->
+      <circle cx="140" cy="110" r="260" fill="#EBF7FD" opacity="0.55"></circle>
+
+      <!-- Sculpted folded mint-teal ribbon (bottom-left) -->
+      <g filter="url(#ribbon-shadow)">
+        <!-- Back tail extending toward bottom-center -->
+        <path d="M 278 725 C 370 795, 485 860, 610 915 L 495 915 C 400 860, 315 800, 238 745 Z" fill="url(#ribbon-tail)"></path>
+        <!-- Inner folded underside -->
+        <path d="M 88 730 C 175 680, 255 695, 292 752 C 325 802, 342 862, 365 915 L 270 915 C 235 858, 190 795, 130 760 Z" fill="url(#ribbon-fold)"></path>
+        <!-- Front arching ribbon -->
+        <path d="M -30 780 C 45 640, 155 590, 248 645 C 318 686, 336 780, 355 915 L 298 915 C 282 800, 265 732, 222 715 C 165 692, 82 745, -30 855 Z" fill="url(#ribbon-front)"></path>
+      </g>
+    </svg>

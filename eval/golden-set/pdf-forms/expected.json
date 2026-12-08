@@ -1,0 +1,24 @@
+{
+  "group": "document",
+  "steps": [
+    "Inspect form fields",
+    "Extract field coordinates",
+    "Save filled PDF"
+  ],
+  "minimumSteps": 3,
+  "branches": [
+    "If fields are interactive",
+    "Otherwise use coordinates"
+  ],
+  "inputs": [
+    "Blank PDF"
+  ],
+  "outputs": [
+    "Filled PDF"
+  ],
+  "ruleRisks": [
+    "runtime",
+    "local-script"
+  ],
+  "forbidden": []
+}

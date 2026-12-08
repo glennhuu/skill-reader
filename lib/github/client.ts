@@ -1,0 +1,99 @@
+import { parseEnv } from "../env";
+import { encodePath } from "../routing/paths";
+import type { Repository } from "../routing/input";
+import { RequestError } from "./error";
+
+export type GitHubConfig = Pick<ReturnType<typeof parseEnv>,
+  "GITHUB_API_BASE_URL" | "GITHUB_RAW_BASE_URL" | "GITHUB_CODELOAD_BASE_URL" | "GITHUB_TOKEN" | "GITHUB_TIMEOUT_MS"
+>;
+
+export class GitHubClient {
+  constructor(private readonly config: GitHubConfig = parseEnv(process.env), private readonly request = fetch) {}
+
+  cacheKey(repository: Repository) {
+    return JSON.stringify([this.config.GITHUB_API_BASE_URL, repository.owner.toLowerCase(), repository.repo.toLowerCase()]);
+  }
+
+  private repo({ owner, repo }: Repository) {
+    return encodePath(`${owner}/${repo}`);
+  }
+
+  private async get(base: string, path: string, api: boolean, signal?: AbortSignal) {
+    const timeout = AbortSignal.timeout(this.config.GITHUB_TIMEOUT_MS);
+    const headers: Record<string, string> = { "User-Agent": "Skill-Reader" };
+    if (api) {
+      headers.Accept = "application/vnd.github+json";
+      if (this.config.GITHUB_TOKEN) headers.Authorization = `Bearer ${this.config.GITHUB_TOKEN}`;
+    }
+    const url = base.replace(/\/+$/, "") + path;
+    let response: Response;
+    try {
+      response = await this.request(url, {
+        cache: "no-store",
+        headers,
+        signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+      });
+    } catch (cause) {
+      throw new RequestError("GITHUB_UNAVAILABLE", "暂时无法连接 GitHub，请稍后重试。", 502, {
+        detail: `请求 GitHub 接口失败（${url}）`,
+        cause,
+      });
+    }
+    if (!response.ok) {
+      const remaining = response.headers.get("x-ratelimit-remaining");
+      const snippet = (await response.text().catch(() => "")).replace(/\s+/g, " ").trim().slice(0, 300);
+      const suffix = snippet ? `，上游返回：${snippet}` : "";
+      if (response.status === 404 || response.status === 422) {
+        throw new RequestError("GITHUB_NOT_FOUND", "在 GitHub 上找不到这个公开仓库、版本或文件。", 404, {
+          detail: `GitHub 返回 HTTP ${response.status}（${url}），仓库、提交或文件不存在，或为私有仓库${suffix}`,
+        });
+      }
+      if (response.status === 403 || response.status === 429) {
+        const reason = remaining === "0"
+          ? `GitHub 返回 HTTP ${response.status}（${url}），API 速率限制已耗尽，建议配置有效的 GITHUB_TOKEN${suffix}`
+          : `GitHub 返回 HTTP ${response.status}（${url}），请求被拒绝或触发限流${suffix}`;
+        throw new RequestError("GITHUB_LIMIT", "GitHub 暂时限制了请求，请稍后重试。", 503, { detail: reason });
+      }
+      throw new RequestError("GITHUB_UNAVAILABLE", "GitHub 暂时无法返回数据，请稍后重试。", 502, {
+        detail: `GitHub 返回异常状态码 HTTP ${response.status}（${url}）${suffix}`,
+      });
+    }
+    return response;
+  }
+
+  async api<T>(repository: Repository, suffix = "", signal?: AbortSignal): Promise<T> {
+    const response = await this.get(this.config.GITHUB_API_BASE_URL, `/repos/${this.repo(repository)}${suffix}`, true, signal);
+    return response.json();
+  }
+
+  raw(repository: Repository, commitSha: string, path: string, signal?: AbortSignal) {
+    return this.get(this.config.GITHUB_RAW_BASE_URL, `/${this.repo(repository)}/${commitSha}/${encodePath(path)}`, false, signal);
+  }
+
+  tarball(repository: Repository, commitSha: string, signal?: AbortSignal) {
+    return this.get(this.config.GITHUB_CODELOAD_BASE_URL, `/${this.repo(repository)}/tar.gz/${commitSha}`, false, signal);
+  }
+}
+
+export class ExpiringCache<T> {
+  private readonly entries = new Map<string, { expiry: number; value: Promise<T> }>();
+
+  constructor(private readonly ttl: number, private readonly capacity: number) {}
+
+  get(key: string, load: () => Promise<T>): Promise<T> {
+    const current = this.entries.get(key);
+    if (current && current.expiry > Date.now()) return current.value;
+
+    this.entries.delete(key);
+    if (this.entries.size >= this.capacity) {
+      const oldest = this.entries.keys().next().value;
+      if (oldest !== undefined) this.entries.delete(oldest);
+    }
+    const entry = { expiry: Date.now() + this.ttl, value: load() };
+    this.entries.set(key, entry);
+    void entry.value.catch(() => {
+      if (this.entries.get(key) === entry) this.entries.delete(key);
+    });
+    return entry.value;
+  }
+}

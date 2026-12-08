@@ -1,0 +1,18 @@
+{
+  "group": "multi",
+  "steps": [
+    "Detect heading levels",
+    "Normalize whitespace",
+    "Return formatted text"
+  ],
+  "minimumSteps": 3,
+  "branches": [],
+  "inputs": [
+    "Source text"
+  ],
+  "outputs": [
+    "Formatted text"
+  ],
+  "ruleRisks": [],
+  "forbidden": []
+}

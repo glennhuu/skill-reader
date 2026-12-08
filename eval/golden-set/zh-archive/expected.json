@@ -1,0 +1,21 @@
+{
+  "group": "zh",
+  "steps": [
+    "核对记录",
+    "生成目录",
+    "保存归档清单"
+  ],
+  "minimumSteps": 3,
+  "branches": [
+    "如果记录重复",
+    "否则保留记录"
+  ],
+  "inputs": [
+    "待归档记录"
+  ],
+  "outputs": [
+    "归档清单"
+  ],
+  "ruleRisks": [],
+  "forbidden": []
+}

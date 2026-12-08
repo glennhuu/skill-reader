@@ -1,0 +1,22 @@
+{
+  "group": "meta",
+  "steps": [
+    "Clarify the goal",
+    "Draft workflow steps",
+    "Review sample runs",
+    "Package the skill"
+  ],
+  "minimumSteps": 4,
+  "branches": [
+    "If examples are missing",
+    "Otherwise test with examples"
+  ],
+  "inputs": [
+    "Workflow brief"
+  ],
+  "outputs": [
+    "Skill directory"
+  ],
+  "ruleRisks": [],
+  "forbidden": []
+}

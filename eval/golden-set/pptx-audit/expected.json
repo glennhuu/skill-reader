@@ -1,0 +1,24 @@
+{
+  "group": "document",
+  "steps": [
+    "Inspect slide layouts",
+    "Check image placement",
+    "Export slide preview"
+  ],
+  "minimumSteps": 3,
+  "branches": [
+    "If slides overflow",
+    "Otherwise preserve layout"
+  ],
+  "inputs": [
+    "Source deck"
+  ],
+  "outputs": [
+    "Reviewed deck"
+  ],
+  "ruleRisks": [
+    "runtime",
+    "local-script"
+  ],
+  "forbidden": []
+}

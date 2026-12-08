@@ -31,12 +31,6 @@ const storageSchema = z.object({
 
 const envSchema = storageSchema.extend({
   SITE_URL: httpUrl,
-  CONTENT_LANG: z.string().default("zh-CN"),
-  GOOGLE_SITE_VERIFICATION: z.string().optional(),
-  BING_SITE_VERIFICATION: z.string().optional(),
-  BAIDU_SITE_VERIFICATION: z.string().optional(),
-  INDEXNOW_KEY: z.string().optional(),
-  BAIDU_PUSH_TOKEN: z.string().optional(),
   ANALYSIS_TOKEN_SECRET: z.string().optional(),
   LLM_PROVIDER: z.enum(["openai", "anthropic"]).default("openai"),
   LLM_MODEL: z.string().optional(),
@@ -49,12 +43,16 @@ const envSchema = storageSchema.extend({
   ANTHROPIC_API_KEY: z.string().optional(),
   ANTHROPIC_BASE_URL: httpUrl.optional(),
   GITHUB_TOKEN: z.string().optional(),
+  GITHUB_TIMEOUT_MS: positiveInt.default(60000),
+  GITHUB_API_BASE_URL: httpUrl.default("https://api.github.com"),
+  GITHUB_RAW_BASE_URL: httpUrl.default("https://raw.githubusercontent.com"),
+  GITHUB_CODELOAD_BASE_URL: httpUrl.default("https://codeload.github.com"),
   JOB_CONCURRENCY: positiveInt.default(3),
   MAX_QUEUE_LENGTH: positiveInt.default(20),
   JOB_TIMEOUT_MS: positiveInt.default(180000),
   MAX_FILES: positiveInt.default(2000),
   MAX_SKILL_BYTES: positiveInt.default(52428800),
-  PIPELINE_VERSION: z.string().default("1"),
+  PIPELINE_VERSION: z.string().default("2"),
 });
 
 function readEnv<T>(schema: z.ZodType<T>, raw: Environment): T {

@@ -1,0 +1,18 @@
+{
+  "group": "zh",
+  "steps": [
+    "检查错字",
+    "核对引文",
+    "提交校对文稿"
+  ],
+  "minimumSteps": 3,
+  "branches": [],
+  "inputs": [
+    "原始文稿"
+  ],
+  "outputs": [
+    "校对文稿"
+  ],
+  "ruleRisks": [],
+  "forbidden": []
+}

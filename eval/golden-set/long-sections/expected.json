@@ -1,0 +1,21 @@
+{
+  "group": "edge",
+  "steps": [
+    "Register case notes",
+    "Review supporting facts",
+    "Archive case ledger"
+  ],
+  "minimumSteps": 3,
+  "branches": [
+    "If notes are incomplete",
+    "Otherwise archive the case"
+  ],
+  "inputs": [
+    "Case notes"
+  ],
+  "outputs": [
+    "Case ledger"
+  ],
+  "ruleRisks": [],
+  "forbidden": []
+}

@@ -1,0 +1,24 @@
+{
+  "group": "document",
+  "steps": [
+    "Read data ranges",
+    "Reconcile totals",
+    "Export summary sheet"
+  ],
+  "minimumSteps": 3,
+  "branches": [
+    "If formulas differ",
+    "Otherwise retain formulas"
+  ],
+  "inputs": [
+    "Sales workbook"
+  ],
+  "outputs": [
+    "Reconciled workbook"
+  ],
+  "ruleRisks": [
+    "runtime",
+    "local-script"
+  ],
+  "forbidden": []
+}

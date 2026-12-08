@@ -6,6 +6,7 @@ parseEnv(process.env);
 
 const config: NextConfig = {
   agentRules: false,
+  htmlLimitedBots: /.*/,
   experimental: {
     agentUpgrade: false,
   },
