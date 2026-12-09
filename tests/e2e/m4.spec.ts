@@ -58,7 +58,7 @@ test("blocks crawlers, seeds a reusable result, and verifies public entry points
     try {
       const tab = await crawler.newPage();
       await tab.addInitScript(() => sessionStorage.setItem("skill_reader_in_app_trigger", "1"));
-      for (const path of [pending, repository]) {
+      for (const path of [pending, repository, `${repository}/tree/main/Skills/Text`, `${repository}/blob/main/Skills/Text/SKILL.md`]) {
         expect((await tab.goto(path))?.status()).toBe(200);
         await expect(tab.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex");
         await expect(tab.getByRole("button", { name: "开始解析" })).toHaveCount(0);
@@ -66,6 +66,8 @@ test("blocks crawlers, seeds a reusable result, and verifies public entry points
       const denied = await crawler.request.post("/api/analyses", { headers: { origin: site, "user-agent": userAgent },
         data: { owner: "ExampleOrg", repo: "SeoFixture", commitSha: commit, skillPath: "Skills/Text" } });
       expect(denied.status()).toBe(403);
+      expect((await crawler.request.post("/api/resolve", { headers: { origin: site, "user-agent": userAgent },
+        data: { owner: "ExampleOrg", repo: "SeoFixture", kind: "repo" } })).status()).toBe(403);
     } finally {
       await crawler.close();
     }
@@ -148,7 +150,7 @@ test("blocks crawlers, seeds a reusable result, and verifies public entry points
   expect((await request.get("/sitemap.xml")).status()).toBe(404);
   expect((await request.get("/sitemaps/static.xml")).status()).toBe(404);
   const robots = await (await request.get("/robots.txt")).text();
-  for (const text of ["Allow: /", "Disallow: /go", "Disallow: /api/"]) expect(robots).toContain(text);
+  for (const text of ["Allow: /", "Disallow: /api/"]) expect(robots).toContain(text);
   expect(robots).not.toContain("Sitemap:");
   expect(await (await request.get("/manifest.webmanifest")).json()).toMatchObject({ name: "Skill Reader", start_url: "/" });
   expect(await (await request.get("/api/health")).json()).toEqual({ ok: true });

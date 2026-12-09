@@ -1,6 +1,7 @@
 import type { PartialAnalysis, ProgressEvent, Stage, StageData } from "@/lib/analysis/progress";
 import type { AnalysisTarget } from "@/lib/analysis/service";
 import type { ContentLanguage } from "@/lib/lang";
+import type { MirrorTarget, Resolution } from "@/lib/routing/resolution";
 import { getPreferredContentLang } from "./navigation";
 
 type Job = { analysisId: string; status: "done" | "queued" | "running"; canonicalUrl: string };
@@ -18,6 +19,37 @@ type PollPayload =
   };
 
 const stageOrder: Stage[] = ["queued", "repository", "discover", "ingest", "structure", "llm", "validate", "graph"];
+const englishErrors: Record<string, string> = {
+  FORBIDDEN: "This request could not start analysis.",
+  INVALID_INPUT: "Check the GitHub URL and try again.",
+  INVALID_TOKEN: "The analysis token has expired. Retry to get a new one.",
+  GITHUB_NOT_FOUND: "GitHub could not find this public repository, version, or file.",
+  GITHUB_UNAVAILABLE: "GitHub is temporarily unavailable. Please try again.",
+  GITHUB_LIMIT: "GitHub has limited requests. Please try again shortly.",
+  TREE_TOO_LARGE: "The repository is too large to scan. Use a link to a specific Skill directory.",
+  SKILL_TOO_LARGE: "The Skill files exceed the size limit.",
+  QUEUE_FULL: "The analysis queue is full. Please try again shortly.",
+  JOB_TIMEOUT: "Analysis timed out. Please try again.",
+  JOB_INTERRUPTED: "Analysis was interrupted. Please try again.",
+};
+
+function failureMessage(error?: { code?: string; message?: string } | null) {
+  return getPreferredContentLang() === "en"
+    ? englishErrors[error?.code ?? ""] || "Analysis could not continue. Please try again."
+    : error?.message || "解析失败，请重试。";
+}
+
+export async function resolveAnalysis(target: MirrorTarget, signal: AbortSignal): Promise<Resolution> {
+  const response = await fetch("/api/resolve", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(target), signal,
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data) {
+    throw new Error(failureMessage(data?.error));
+  }
+  return data;
+}
 
 function sleep(ms: number, signal: AbortSignal) {
   return new Promise<void>((resolve, reject) => {
@@ -46,7 +78,7 @@ export async function startAnalysis(
     body: JSON.stringify({ ...target, token, retry, lang }), signal,
   });
   const data = await response.json().catch(() => null);
-  if (!response.ok) throw new Error(data?.error?.message || "解析失败，请重试。");
+  if (!response.ok || !data) throw new Error(failureMessage(data?.error));
   return data;
 }
 
@@ -61,52 +93,51 @@ async function pollAnalysis(
   const url = "/api/analyses/" + encodeURIComponent(id);
   while (true) {
     signal.throwIfAborted();
+    let data: PollPayload;
     try {
       const response = await fetch(url, { cache: "no-store", signal });
-      const data = (await response.json().catch(() => null)) as PollPayload | { error?: { message?: string } } | null;
-      if (!response.ok || !data || !("analysisId" in data)) {
-        const message = data && "error" in data ? data.error?.message : undefined;
-        if (response.status >= 400 && response.status < 500) {
-          throw new Error(message || "找不到这条解析结果。");
-        }
-        throw new Error(message || "无法获取解析进度，请刷新页面。");
+      const payload = (await response.json().catch(() => null)) as PollPayload | { error?: { message?: string } } | null;
+      if (!response.ok || !payload || !("analysisId" in payload)) {
+        throw new Error(failureMessage(payload && "error" in payload ? payload.error : undefined));
       }
+      data = payload;
       failures = 0;
-      if ("graph" in data) {
-        const done = { analysisId: data.analysisId, canonicalUrl: data.canonicalUrl };
-        receive?.({ event: "stage", data: { stage: "graph", status: "done", message: "流程图已生成" } });
-        receive?.({ event: "done", data: done });
-        return done;
-      }
-      if (data.stages) {
-        for (const key of stageOrder) {
-          const item = data.stages[key];
-          if (item) receive?.({ event: "stage", data: item });
-        }
-      }
-      if (data.partial && !partialSent) {
-        partialSent = true;
-        receive?.({ event: "partial", data: data.partial });
-      }
-      if (data.degraded && !degradedSent) {
-        degradedSent = true;
-        receive?.({ event: "error", data: { code: "LLM_EXTRACTION_FAILED", degraded: true } });
-      }
-      if (data.status === "done") {
-        const done = { analysisId: data.analysisId, canonicalUrl: data.canonicalUrl ?? "" };
-        receive?.({ event: "done", data: done });
-        return done;
-      }
-      if (data.status === "failed") {
-        const message = data.error?.message || "解析失败，请重试。";
-        receive?.({ event: "error", data: { code: data.error?.code || "ANALYSIS_FAILED", message } });
-        throw new Error(message);
-      }
     } catch (error) {
       if (signal.aborted) throw error;
-      if (++failures >= 3) {
-        throw error instanceof Error ? error : new Error("无法获取解析进度，请刷新页面。");
+      if (++failures >= 3) throw error instanceof Error ? error : new Error(failureMessage());
+      await sleep(1500, signal);
+      continue;
+    }
+    if ("graph" in data) {
+      const done = { analysisId: data.analysisId, canonicalUrl: data.canonicalUrl };
+      receive?.({ event: "stage", data: { stage: "graph", status: "done", message: "流程图已生成" } });
+      receive?.({ event: "done", data: done });
+      return done;
+    }
+    if (data.stages) {
+      for (const key of stageOrder) {
+        const item = data.stages[key];
+        if (item) receive?.({ event: "stage", data: item });
       }
+    }
+    if (data.partial && !partialSent) {
+      partialSent = true;
+      receive?.({ event: "partial", data: data.partial });
+    }
+    if (data.degraded && !degradedSent) {
+      degradedSent = true;
+      receive?.({ event: "error", data: { code: "LLM_EXTRACTION_FAILED", degraded: true } });
+    }
+    if (data.status === "done") {
+      if (!data.canonicalUrl) throw new Error(failureMessage());
+      const done = { analysisId: data.analysisId, canonicalUrl: data.canonicalUrl };
+      receive?.({ event: "done", data: done });
+      return done;
+    }
+    if (data.status === "failed") {
+      const message = failureMessage(data.error);
+      receive?.({ event: "error", data: { code: data.error?.code || "ANALYSIS_FAILED", message } });
+      throw new Error(message);
     }
     await sleep(1500, signal);
   }
@@ -150,7 +181,7 @@ export function followAnalysis(id: string, signal: AbortSignal, receive?: (event
           if (event.event === "done") {
             finish(() => resolve(event.data));
           } else if (event.event === "error" && !event.data.degraded) {
-            finish(() => reject(new Error(event.data.message || "解析失败，请重试。")));
+            finish(() => reject(new Error(failureMessage(event.data))));
           }
         } catch (error) {
           finish(() => reject(error));

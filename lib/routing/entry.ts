@@ -4,27 +4,15 @@ import { GitHubClient } from "../github/client";
 import { RequestError } from "../github/error";
 import { getRepositoryTree, nearbyDirectories } from "../ingest/tree";
 import { canonicalRepository, resolveRouteRef } from "./github";
-import type { Repository } from "./input";
-import { encodePath, fullSha, isBelow, isRepositorySlug, repoUrl, safePath, safeSegment, treeUrl } from "./paths";
-
-export type TreeParams = Repository & { ref: string; path?: string[] };
-export const treeParamsHeader = "x-skill-reader-tree-params";
-export const missingTreeHeader = "x-skill-reader-missing";
-
-export function validateTreeParams(params: TreeParams) {
-  if (!isRepositorySlug(params.owner) || !isRepositorySlug(params.repo) || !params.ref || !safePath(params.ref) ||
-      (params.path ?? []).some((part) => !safeSegment(part))) {
-    throw new RequestError("INVALID_PATH", "GitHub 仓库或目录路径无效。", 404);
-  }
-}
+import { fullSha, isBelow, treeUrl, validateTreeParams, type TreeParams } from "./paths";
 
 export async function resolveTreeEntry(params: TreeParams, client = new GitHubClient()) {
-  validateTreeParams(params);
+  if (!validateTreeParams(params)) throw new RequestError("INVALID_PATH", "GitHub 仓库或目录路径无效。", 404);
   const { owner, repo } = knownRepository(params) ?? await canonicalRepository(client, params);
   const path = params.path?.join("/") ?? "";
   if (owner !== params.owner || repo !== params.repo) {
     // Preserve the original segmentation so a slash in a named ref can still be disambiguated.
-    const url = `${repoUrl(owner, repo)}/tree/${encodeURIComponent(params.ref)}${path ? "/" + encodePath(path) : ""}`;
+    const url = treeUrl(owner, repo, params.ref, path);
     return { kind: "redirect", status: 301, url } as const;
   }
   if (!fullSha.test(params.ref) || params.ref !== params.ref.toLowerCase()) {

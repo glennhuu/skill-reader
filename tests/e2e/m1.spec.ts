@@ -8,7 +8,7 @@ const directory = "Skills/PDF%20Pack";
 const skill = `${example}/tree/${first}/${directory}`;
 const newSkill = `${example}/tree/${changed}/${directory}`;
 
-test("validates the homepage form immediately and redirects valid GitHub links with 302", async ({ page, request }) => {
+test("validates the homepage form and switches languages", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1, name: "Skill Reader" })).toBeVisible();
   await expect(page.getByText("Agent Skill Analyzer")).toBeVisible();
@@ -32,43 +32,104 @@ test("validates the homepage form immediately and redirects valid GitHub links w
   await expect(page.getByText("Understand any Agent Skill from a single link.")).toBeVisible();
   await expect(switcher.locator("summary")).toHaveText("English");
 
-  const redirect = await request.get("/go", { params: { url: "github.com/exampleorg/skillbox/tree/feature/scan/Skills/PDF Pack" }, maxRedirects: 0 });
-  expect(redirect.status()).toBe(302);
-  expect(redirect.headers().location).toBe(skill);
-  const repository = await request.get("/go?url=exampleorg%2Fskillbox", { maxRedirects: 0 });
-  expect(repository.status()).toBe(302);
-  expect(repository.headers().location).toBe(example);
 });
 
-test("shows a server validation message and works with JavaScript disabled", async ({ browser, baseURL }) => {
+test("shows a localized notice and disables submit without JavaScript", async ({ browser, baseURL }) => {
   const context = await browser.newContext({ javaScriptEnabled: false, baseURL });
   try {
     const page = await context.newPage();
-    await page.goto("/");
-    await page.getByRole("button", { name: "分析 Skill 链接" }).click();
-    await expect(page.getByRole("alert")).toHaveText("请输入一个 GitHub 仓库或 Skill 链接");
-    await page.getByRole("textbox").fill("https://github.com/ExampleOrg/SkillBox/tree/main/Skills");
-    await page.getByRole("button", { name: "分析 Skill 链接" }).click();
-    await expect(page.getByRole("heading", { name: "选择 Skill" })).toBeVisible();
+    for (const [path, notice, button] of [
+      ["/", "请启用 JavaScript 以解析 GitHub Skill 链接。", "分析 Skill 链接"],
+      ["/en", "Enable JavaScript to analyze a GitHub Skill URL.", "Analyze Skill link"],
+    ]) {
+      expect((await page.goto(path))?.status()).toBe(200);
+      await expect(page.getByText(notice)).toBeVisible();
+      await expect(page.getByRole("button", { name: button })).toBeDisabled();
+      await expect(page.locator('[data-slot="card"]')).toHaveCSS("display", "flex");
+    }
   } finally {
     await context.close();
   }
 });
 
-test("uses 302 for named refs and 301 for short SHA, casing, and blob paths", async ({ request }) => {
-  for (const [path, status, destination] of [
-    [`${example}/tree/feature/scan/${directory}`, 302, skill],
-    [`${example}/tree/release/one/${directory}`, 302, skill],
-    [`${example}/tree/${first.slice(0, 7)}/${directory}`, 301, skill],
-    [`/github/exampleorg/skillbox/tree/${first}/${directory}`, 301, skill],
-    ["/github/exampleorg/skillbox", 301, example],
-    [`${example}/blob/${first}/${directory}/SKILL.md`, 301, skill],
-    [`${example}/blob/feature/scan/${directory}/any.py`, 301, `${example}/tree/feature%2Fscan/${directory}`],
-    [`${example}/tree/feature%2Fscan/${directory}`, 302, skill],
+test("serves cold mirror routes without contacting GitHub on GET", async ({ request }) => {
+  const stats = async () => (await (await request.get("http://127.0.0.1:3101/github-stats")).json()) as Record<string, number>;
+  const count = (calls: Record<string, number>) => Object.entries(calls)
+    .filter(([path]) => path.includes("ColdMirror")).reduce((total, [, calls]) => total + calls, 0);
+  const before = count(await stats());
+  for (const tail of ["", "/tree/main/Skills", "/tree/HEAD/Skills", "/tree/feature/scan/Skills",
+    "/tree/feature%2Fscan/Skills", `/tree/${first.slice(0, 7)}/Skills`, `/tree/${first.toUpperCase()}/Skills`,
+    "/blob/main/Skills/PDF%20Pack/SKILL.md"]) {
+    const response = await request.get("/github/ExampleOrg/ColdMirror" + tail, { maxRedirects: 0 });
+    expect(response.status(), tail).toBe(200);
+    expect(await response.text()).toContain("正在解析");
+  }
+  expect(count(await stats())).toBe(before);
+});
+
+test("resolves an English blob entry in place and replaces it with the canonical result", async ({ page, request }) => {
+  const repository = "/github/ExampleOrg/BlobFixture";
+  const mirror = `${repository}/blob/main/${directory}/SKILL.md`;
+  const canonical = `${repository}/tree/${first}/${directory}`;
+  const requested = page.waitForRequest("**/api/resolve");
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/api/resolve", async (route) => { await held; await route.continue(); });
+  await page.goto("/en");
+  await page.getByRole("textbox").fill("https://github.com" + mirror.slice("/github".length));
+  await page.getByRole("button", { name: "Analyze Skill link" }).click();
+  await requested;
+  await expect(page).toHaveURL(mirror);
+  await expect(page.getByRole("heading", { name: "Analyzing Skill" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "View on GitHub" })).toHaveAttribute("href", /blob\/main\/Skills/);
+  let analysisPosts = 0;
+  page.on("request", (request) => {
+    if (request.method() === "POST" && new URL(request.url()).pathname === "/api/analyses") analysisPosts++;
+  });
+  const analysis = page.waitForResponse("**/api/analyses");
+  release();
+  expect((await analysis).status()).toBe(200);
+  await page.reload();
+  await expect(page).toHaveURL(canonical);
+  await expect(page.getByRole("heading", { level: 1, name: "PDF Reader" })).toBeVisible();
+  expect(analysisPosts).toBe(1);
+  const counts = await (await request.get("http://127.0.0.1:3101/github-stats")).json();
+  expect(counts[`/api/repos/ExampleOrg/BlobFixture/git/trees/${first}`]).toBe(1);
+  expect(counts[`/raw/ExampleOrg/BlobFixture/${first}/${directory}/SKILL.md`]).toBe(1);
+  await page.goBack();
+  await expect(page).toHaveURL("/en");
+});
+
+test("auto-analyzes a single root skill and lists a multi-skill repository", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("textbox").fill("exampleorg/rootskill");
+  await page.getByRole("button", { name: "分析 Skill 链接" }).click();
+  await expect(page).toHaveURL(`/github/ExampleOrg/RootSkill/tree/${first}`);
+  await expect(page.getByRole("heading", { level: 1, name: "Root Skill" })).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL("/");
+  await page.getByRole("textbox").fill("exampleorg/skillbox");
+  await page.getByRole("button", { name: "分析 Skill 链接" }).click();
+  await expect(page).toHaveURL(example);
+  await expect(page.getByRole("link", { name: /Text Reader/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /OCR Add-on/ })).toBeVisible();
+});
+
+test("shows nearby directories and restores a missing or failed GitHub link on the homepage", async ({ page }) => {
+  for (const [url, missing] of [
+    ["https://github.com/ExampleOrg/SkillBox/tree/HEAD/Empty", true],
+    ["https://github.com/ExampleOrg/Absent?tab=readme", false],
   ] as const) {
-    const response = await request.get(path, { maxRedirects: 0 });
-    expect(response.status(), path).toBe(status);
-    expect(new URL(response.headers().location, response.url()).pathname).toBe(destination);
+    await page.goto("/");
+    await page.getByRole("textbox").fill(url);
+    await page.getByRole("button", { name: "分析 Skill 链接" }).click();
+    if (missing) await expect(page.getByRole("link", { name: "Empty/Sub", exact: true })).toBeVisible();
+    else {
+      await expect(page.getByRole("main").getByRole("alert")).toContainText("找不到");
+      await expect(page.getByRole("button", { name: "重试解析" })).toBeVisible();
+    }
+    await page.getByRole("link", { name: "返回首页修改链接" }).click();
+    await expect(page.getByRole("textbox")).toHaveValue(url);
   }
 });
 
@@ -118,8 +179,14 @@ test("requires explicit action on direct visits and links flow, risks, and sourc
 
   await page.goto("/");
   await page.getByRole("textbox").fill("github.com/ExampleOrg/SkillBox/tree/main/Skills/PDF Pack");
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/api/resolve", async (route) => { await held; await route.continue(); }, { times: 1 });
   const analysis = page.waitForResponse((response) => response.url().endsWith("/api/analyses") && response.request().method() === "POST");
   await page.getByRole("button", { name: "分析 Skill 链接" }).click();
+  await expect(page).toHaveURL(`${example}/tree/main/${directory}`);
+  await expect(page.getByRole("heading", { level: 1, name: "正在解析" })).toBeVisible();
+  release();
   const finished = await analysis;
   expect(finished.status()).toBe(200);
   const { analysisId, status, canonicalUrl } = await finished.json();
@@ -127,6 +194,9 @@ test("requires explicit action on direct visits and links flow, risks, and sourc
   expect(canonicalUrl).toBe(skill);
   await expect(page).toHaveURL(skill);
   await expect(page.getByRole("heading", { level: 1, name: "PDF Reader" })).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL("/");
+  await page.goto(skill);
   await expect(page.getByText("基础结构视图（未启用 AI 解析）")).toBeVisible();
   await expect(page.getByRole("heading", { name: "文档章节大纲" })).toBeVisible();
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex");
@@ -171,10 +241,16 @@ test("301-merges identical directory trees and annotates the original canonical 
   if (await start.count()) await start.click();
   await expect(page.getByText("基础结构视图（未启用 AI 解析）")).toBeVisible();
   const alternate = `${example}/tree/${second}/${directory}`;
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const result = await request.get(alternate, { maxRedirects: 0 });
+  expect((await request.get(alternate, { maxRedirects: 0 })).status()).toBe(307);
+  for (const [path, destination] of [
+    [alternate, skill],
+    [`/github/exampleorg/skillbox/tree/${first}/${directory}`, skill],
+    [`${example}/tree/${first.toUpperCase()}/${directory}`, skill],
+    ["/github/exampleorg/skillbox", example],
+  ]) {
+    const result = await request.get(path, { maxRedirects: 0 });
     expect(result.status()).toBe(301);
-    expect(new URL(result.headers().location, result.url()).pathname).toBe(skill);
+    expect(new URL(result.headers().location, result.url()).pathname).toBe(destination);
   }
   await page.goto(alternate);
   await expect(page).toHaveURL(skill);
@@ -208,7 +284,7 @@ test("rejects forged and crawler requests, deduplicates concurrent work, and ret
     await route.continue();
   }, { times: 1 });
   const initial = page.waitForResponse((response) => response.url().endsWith("/api/analyses"));
-  await page.getByRole("button", { name: "开始解析" }).click();
+  await page.getByRole("button", { name: "Start analysis" }).click();
   const created = await (await initial).json();
   expect(capturedLang).toBe("en");
   expect((shared as Array<{ analysisId: string; canonicalUrl: string }>).map(({ analysisId, canonicalUrl }) => ({ analysisId, canonicalUrl })))

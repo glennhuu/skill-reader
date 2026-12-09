@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { Home, type HomeProps } from "@/components/reader/home";
+import { Home } from "@/components/reader/home";
 import { homeCopy } from "@/components/reader/home-copy";
 
 export const revalidate = 3600;
@@ -10,6 +10,6 @@ export const metadata: Metadata = {
   description: homeCopy.en.description,
 };
 
-export default function EnglishHomePage(props: HomeProps) {
-  return <Home {...props} lang="en" />;
+export default function EnglishHomePage() {
+  return <Home lang="en" />;
 }

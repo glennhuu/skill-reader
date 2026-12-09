@@ -6,6 +6,8 @@ const duplicate = "def5678" + "b".repeat(33);
 const changed = "caf2345" + "c".repeat(33);
 const versions = new Set([primary, duplicate, changed]);
 const scriptReads = new Map();
+const githubCalls = new Map();
+const rootSkill = "---\nname: Root Skill\ndescription: Read the root guide.\n---\n# Start\nRead the guide.";
 let llmCalls = 0;
 let m4Calls = 0;
 const text = new Map(Object.entries({
@@ -43,6 +45,8 @@ const server = createServer(async (request, response) => {
   };
   const [, type, group, owner, repo, ...extra] = url.pathname.split("/");
   if (url.pathname === "/health") return json({ ready: true });
+  if (type === "api" || type === "raw") githubCalls.set(url.pathname, (githubCalls.get(url.pathname) ?? 0) + 1);
+  if (url.pathname === "/github-stats") return json(Object.fromEntries(githubCalls));
   if (url.pathname === "/stats") return json(Object.fromEntries(scriptReads));
   if (url.pathname === "/llm/stats") return json({ calls: llmCalls });
   if (url.pathname === "/llm/m4-stats") return json({ calls: m4Calls });
@@ -58,10 +62,13 @@ const server = createServer(async (request, response) => {
     return;
   }
   if (type === "api" && group === "repos" && owner?.toLowerCase() === "exampleorg" &&
-    ["skillbox", "milestones", "seofixture"].includes(repo?.toLowerCase())) {
+    ["skillbox", "milestones", "seofixture", "rootskill", "blobfixture"].includes(repo?.toLowerCase())) {
     const milestone = repo.toLowerCase() === "milestones";
     const seo = repo.toLowerCase() === "seofixture";
-    if (!extra.length) return json({ full_name: `ExampleOrg/${seo ? "SeoFixture" : milestone ? "Milestones" : "SkillBox"}`, default_branch: "main" });
+    const root = repo.toLowerCase() === "rootskill";
+    const casing = seo ? "SeoFixture" : milestone ? "Milestones" : root ? "RootSkill" :
+      repo.toLowerCase() === "blobfixture" ? "BlobFixture" : "SkillBox";
+    if (!extra.length) return json({ full_name: `ExampleOrg/${casing}`, default_branch: "main" });
     if (extra[0] === "branches") return json([{ name: "main" }, { name: "feature" }, { name: "feature/scan" }]);
     if (extra[0] === "tags") return json([{ name: "release/one" }]);
     if (extra[0] === "commits") {
@@ -70,6 +77,7 @@ const server = createServer(async (request, response) => {
       return sha ? json({ sha }) : json({}, 404);
     }
     if (extra[0] === "git" && extra[1] === "trees" && versions.has(extra[2])) {
+      if (root) return json({ sha: extra[2], truncated: false, tree: [blob("SKILL.md", rootSkill)] });
       return json({ sha: extra[2], truncated: false, tree: [
         directory("Skills", "1"), directory("Skills/PDF Pack", extra[2] === changed ? "8" : "2"),
         directory("Skills/PDF Pack/references", "3"), directory("Skills/PDF Pack/scripts", "4"),
@@ -81,9 +89,10 @@ const server = createServer(async (request, response) => {
       ] });
     }
   }
-  if (type === "raw" && group === "ExampleOrg" && ["SkillBox", "Milestones", "SeoFixture"].includes(owner) && versions.has(repo)) {
+  if (type === "raw" && group === "ExampleOrg" && ["SkillBox", "Milestones", "SeoFixture", "RootSkill", "BlobFixture"].includes(owner) && versions.has(repo)) {
     const path = extra.map(decodeURIComponent).join("/");
-    const source = (owner === "SeoFixture" ? seoText : owner === "Milestones" ? milestoneText : text).get(path);
+    const source = owner === "RootSkill" ? (path === "SKILL.md" ? rootSkill : undefined) :
+      (owner === "SeoFixture" ? seoText : owner === "Milestones" ? milestoneText : text).get(path);
     if (source !== undefined) {
       if (owner === "SkillBox" && path.endsWith("/scripts/fill.py")) scriptReads.set(repo, (scriptReads.get(repo) ?? 0) + 1);
       response.writeHead(200, { "Content-Type": "text/plain; charset=utf-8" });

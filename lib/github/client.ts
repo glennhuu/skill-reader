@@ -80,11 +80,15 @@ export class ExpiringCache<T> {
 
   constructor(private readonly ttl: number, private readonly capacity: number) {}
 
-  get(key: string, load: () => Promise<T>): Promise<T> {
+  peek(key: string) {
     const current = this.entries.get(key);
     if (current && current.expiry > Date.now()) return current.value;
-
     this.entries.delete(key);
+  }
+
+  get(key: string, load: () => Promise<T>): Promise<T> {
+    const current = this.peek(key);
+    if (current) return current;
     if (this.entries.size >= this.capacity) {
       const oldest = this.entries.keys().next().value;
       if (oldest !== undefined) this.entries.delete(oldest);

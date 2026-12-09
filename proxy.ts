@@ -1,55 +1,60 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import { knownRepository } from "@/lib/db/results";
-import { GitHubClient } from "@/lib/github/client";
-import { missingTreeHeader, resolveTreeEntry, treeParamsHeader } from "@/lib/routing/entry";
-import { canonicalRepository } from "@/lib/routing/github";
-import { isRepositorySlug, repoUrl } from "@/lib/routing/paths";
+import { findAlias, knownRepository } from "@/lib/db/results";
+import { fullSha, isRepositorySlug, repoUrl, treeParamsHeader, treeUrl, validateTreeParams } from "@/lib/routing/paths";
 
-// App Router redirect() uses 307/308. This server-side entry point preserves
-// the route contract's 301/302 status before rendering or streaming begins.
-export async function proxy(request: NextRequest) {
+export function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
-  const [, , owner, repo, kind, ref, ...path] = pathname.split("/");
   const headers = new Headers(request.headers);
   headers.delete("x-skill-reader-home-language");
-  if (pathname === "/en") headers.set("x-skill-reader-home-language", "en");
-  if (pathname === "/") headers.set("x-skill-reader-home-language", "zh-CN");
-  if (!owner) {
+  headers.delete(treeParamsHeader);
+  if (pathname === "/" || pathname === "/en") {
+    headers.set("x-skill-reader-home-language", pathname === "/" ? "zh-CN" : "en");
     return NextResponse.next({ request: { headers } });
   }
-  headers.delete(treeParamsHeader);
-  headers.delete(missingTreeHeader);
-  let lastModified: string | undefined;
+
+  const [, , rawOwner, rawRepo, kind, rawRef, ...rawPath] = pathname.split("/");
+  const redirect = (url: string) => NextResponse.redirect(new URL(url, request.url), 301);
+  let lastModified: Date | undefined;
   try {
-    const repository = { owner: decodeURIComponent(owner), repo: decodeURIComponent(repo) };
-    if (kind === "tree" && ref) {
-      const params = { ...repository, ref: decodeURIComponent(ref), path: path.map(decodeURIComponent) };
-      // App Router can supply different decoded catch-all params to metadata and the page.
+    if ((kind === "tree" || kind === "blob") && rawRef) {
+      const params = {
+        owner: decodeURIComponent(rawOwner), repo: decodeURIComponent(rawRepo),
+        ref: decodeURIComponent(rawRef), path: rawPath.map(decodeURIComponent),
+      };
+      // Keep encoded slashes in refs distinct from directory segments.
       headers.set(treeParamsHeader, encodeURIComponent(JSON.stringify(params)));
-      const entry = await resolveTreeEntry(params);
-      if (entry.kind === "redirect") return NextResponse.redirect(new URL(entry.url, request.url), entry.status);
-      if (entry.kind === "result" && entry.row.status === "done" && !entry.row.degraded) {
-        lastModified = entry.row.updatedAt.toUTCString();
+      if (kind === "tree" && validateTreeParams(params)) {
+        const { owner, repo, ref, path } = params;
+        const skillPath = path.join("/");
+        const known = knownRepository(params);
+        if (known && (known.owner !== owner || known.repo !== repo)) {
+          return redirect(treeUrl(known.owner, known.repo, ref, skillPath));
+        }
+        if (known && fullSha.test(ref)) {
+          const commitSha = ref.toLowerCase();
+          const alias = findAlias({ ...known, commitSha, skillPath });
+          if (alias?.status === "done" && alias.result) {
+            if (alias.canonicalCommitSha !== commitSha || ref !== commitSha) return redirect(alias.result.canonicalUrl);
+            if (!alias.degraded) lastModified = alias.updatedAt;
+          }
+        }
       }
-      if (entry.kind === "missing") {
-        headers.set(missingTreeHeader, encodeURIComponent(JSON.stringify({
-          ...entry.input, directories: entry.directories.filter((path) => encodeURIComponent(path).length <= 100).slice(0, 20),
-        })));
-      }
-    }
-    if (!kind && isRepositorySlug(repository.owner) && isRepositorySlug(repository.repo)) {
-      const canonical = knownRepository(repository) ?? await canonicalRepository(new GitHubClient(), repository);
-      if (canonical.owner !== repository.owner || canonical.repo !== repository.repo) {
-        return NextResponse.redirect(new URL(repoUrl(canonical.owner, canonical.repo), request.url), 301);
+    } else if (!kind) {
+      const owner = decodeURIComponent(rawOwner), repo = decodeURIComponent(rawRepo);
+      if (isRepositorySlug(owner) && isRepositorySlug(repo)) {
+        const known = knownRepository({ owner, repo });
+        if (known && (known.owner !== owner || known.repo !== repo)) return redirect(repoUrl(known.owner, known.repo));
       }
     }
   } catch {
-    // The page renders typed upstream errors and not-found states.
+    // The route handles invalid parameters and database errors.
   }
   const response = NextResponse.next({ request: { headers } });
-  if (lastModified) response.headers.set("Last-Modified", lastModified);
+  if (lastModified) response.headers.set("Last-Modified", lastModified.toUTCString());
   return response;
 }
 
-export const config = { matcher: ["/", "/en", "/github/:owner/:repo", "/github/:owner/:repo/tree/:path*"] };
+export const config = {
+  matcher: ["/", "/en", "/github/:owner/:repo", "/github/:owner/:repo/tree/:path*", "/github/:owner/:repo/blob/:path*"],
+};

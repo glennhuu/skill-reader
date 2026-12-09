@@ -8,8 +8,9 @@ import { createGunzip } from "node:zlib";
 import { extract } from "tar-stream";
 
 import { parseEnv } from "../env";
-import type { GitHubClient } from "../github/client";
+import { ExpiringCache, type GitHubClient } from "../github/client";
 import { RequestError } from "../github/error";
+import { waitWithSignal } from "../http/abort";
 import type { Repository } from "../routing/input";
 import { isBelow, safePath } from "../routing/paths";
 import type { TreeEntry } from "./tree";
@@ -32,6 +33,10 @@ export function skillEntryPath(fs: VirtualFS) {
 }
 
 export const textLimit = 1024 * 1024;
+const globals = globalThis as typeof globalThis & { skillReaderEntryFiles?: ExpiringCache<VFile> };
+const entryFiles = globals.skillReaderEntryFiles ??= new ExpiringCache<VFile>(10 * 60_000, 96);
+const entryKey = (client: GitHubClient, repo: Repository, commitSha: string, path: string) =>
+  JSON.stringify([client.cacheKey(repo), commitSha, path]);
 const sampleLimit = 8 * 1024;
 const textExtensions = new Set((
   ".md .mdx .txt .rst .adoc .py .pyw .sh .bash .zsh .fish .js .jsx .mjs .cjs .ts .tsx .mts .cts .rb .ps1 .bat .cmd " +
@@ -163,8 +168,11 @@ export async function ingestSkill(
     let completed = 0;
     const files = mode === "raw"
       ? new Map(await Promise.all([...wanted].map(async ([path, local]) => {
-        const response = await client.raw(repo, commitSha, path, signal);
-        const file = await readFile(local, readBody(response), addSize);
+        const cached = entryFiles.peek(entryKey(client, repo, commitSha, path));
+        const file = cached
+          ? { ...await waitWithSignal(cached, signal), path: local }
+          : await readFile(local, readBody(await client.raw(repo, commitSha, path, signal)), addSize);
+        if (cached) addSize(file.size);
         onProgress?.({ done: ++completed, total: wanted.size, file: local, mode: "raw" });
         return [local, file] as const;
       })))
@@ -177,15 +185,14 @@ export async function ingestSkill(
 
 export async function readSkillEntry(client: GitHubClient, repo: Repository, commitSha: string, entry: TreeEntry) {
   checkEntry(entry);
-  const response = await client.raw(repo, commitSha, entry.path);
-  const stream = readBody(response);
-  const chunks: Buffer[] = [];
-  let remaining = textLimit;
-  for await (const chunk of stream) {
-    const bytes = Buffer.from(chunk.subarray(0, remaining));
-    chunks.push(bytes);
-    remaining -= bytes.length;
-    if (remaining === 0) break;
-  }
-  return new TextDecoder().decode(Buffer.concat(chunks));
+  const file = await entryFiles.get(entryKey(client, repo, commitSha, entry.path), async () => {
+    const limit = parseEnv(process.env).MAX_SKILL_BYTES;
+    if ((entry.size ?? 0) > limit) throw byteLimit();
+    let size = 0;
+    return readFile(entry.path, readBody(await client.raw(repo, commitSha, entry.path)), (bytes) => {
+      size += bytes;
+      if (size > limit) throw byteLimit();
+    });
+  });
+  return file.content ?? "";
 }

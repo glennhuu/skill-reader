@@ -4,9 +4,14 @@ import type { GitHubTarget, Repository } from "./input";
 import { directoryOf, fullSha, isRepositorySlug, shortSha, treeUrl } from "./paths";
 
 const ttl = 5 * 60_000;
-const repositories = new ExpiringCache<Repository & { defaultBranch: string }>(ttl, 500);
-const commits = new ExpiringCache<string>(ttl, 1000);
-const refs = new ExpiringCache<string[]>(ttl, 200);
+const globals = globalThis as typeof globalThis & {
+  skillReaderRepositories?: ExpiringCache<Repository & { defaultBranch: string }>;
+  skillReaderCommits?: ExpiringCache<string>;
+  skillReaderRefs?: ExpiringCache<string[]>;
+};
+const repositories = globals.skillReaderRepositories ??= new ExpiringCache<Repository & { defaultBranch: string }>(ttl, 500);
+const commits = globals.skillReaderCommits ??= new ExpiringCache<string>(ttl, 1000);
+const refs = globals.skillReaderRefs ??= new ExpiringCache<string[]>(ttl, 200);
 
 export function canonicalRepository(client: GitHubClient, input: Repository) {
   return repositories.get(client.cacheKey(input), async () => {
@@ -42,10 +47,14 @@ function namedRefs(client: GitHubClient, repo: Repository) {
   });
 }
 
-export async function splitRef(client: GitHubClient, repo: Repository, segments: string[], kind: "tree" | "blob") {
+export async function splitRef(client: GitHubClient, repo: Repository & { defaultBranch?: string }, segments: string[], kind: "tree" | "blob") {
   const [first, ...tail] = segments;
   if (!first || (kind === "blob" && tail.length === 0)) {
     throw new RequestError("INVALID_REF", "链接缺少 GitHub 版本或文件。");
+  }
+  if (first === "HEAD") {
+    const ref = repo.defaultBranch ?? (await canonicalRepository(client, repo)).defaultBranch;
+    return { ref, path: tail.join("/"), isShort: false };
   }
   if (first.includes("/") || fullSha.test(first) || (tail.length === (kind === "blob" ? 1 : 0) && !shortSha.test(first))) {
     return { ref: first, path: tail.join("/"), isShort: false };
@@ -76,7 +85,7 @@ export async function normalizeGitHubTarget(client: GitHubClient, target: GitHub
 
 export async function resolveRouteRef(client: GitHubClient, repository: Repository, segments: string[], kind: "tree" | "blob") {
   const { ref, path, isShort } = await splitRef(client, repository, segments, kind);
-  if (kind === "blob" && !isShort && !fullSha.test(ref)) {
+  if (kind === "blob" && segments[0] !== "HEAD" && !isShort && !fullSha.test(ref)) {
     return { url: treeUrl(repository.owner, repository.repo, ref, directoryOf(path)), status: 301 };
   }
   const commitSha = await resolveCommit(client, repository, ref);

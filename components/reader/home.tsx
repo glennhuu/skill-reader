@@ -6,10 +6,9 @@ import Link from "next/link";
 import { featuredResults, getDatabase } from "@/lib/db/results";
 import { Brand } from "./brand";
 import { homeCopy, type HomeLanguage } from "./home-copy";
-import { HomeForm, LanguageSwitch, type HomeError } from "./home-form";
+import { HomeForm, LanguageSwitch } from "./home-form";
 
 const cacheGeneration = randomUUID();
-const errors = new Set(["empty", "invalid", "missing", "upstream"]);
 const illustrations = ["io", "flow", "evidence", "risk"];
 
 async function listHomeSkills() {
@@ -25,10 +24,8 @@ function homeResults() {
     { revalidate: 3600, tags: ["home-skills"] })();
 }
 
-export type HomeProps = { searchParams: Promise<{ error?: string }> };
 
-export async function Home({ lang, searchParams }: HomeProps & { lang: HomeLanguage }) {
-  const { error } = await searchParams;
+export async function Home({ lang }: { lang: HomeLanguage }) {
   const copy = homeCopy[lang];
   const choices = await homeResults();
   return <>
@@ -43,7 +40,7 @@ export async function Home({ lang, searchParams }: HomeProps & { lang: HomeLangu
             <div className="home-identity">
               <p>{copy.tagline}</p>
             </div>
-            <HomeForm lang={lang} initialError={error && errors.has(error) ? error as HomeError : undefined} />
+            <HomeForm lang={lang} />
             <div className="home-help">
               <p>{copy.try} <span aria-hidden="true">·</span> {choices.length ? choices.map(({ path, name }) =>
                 <a key={path} href={path}>{name}</a>) :

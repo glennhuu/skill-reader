@@ -1,11 +1,18 @@
+import type { ContentLanguage } from "@/lib/lang";
 import type { ReaderResult } from "./data";
 
 type File = ReaderResult["graph"]["files"][number];
 type Directory = { directories: Map<string, Directory>; files: File[] };
 const directory = (): Directory => ({ directories: new Map(), files: [] });
 export const fileCategories = { entry: "入口", doc: "文档", script: "脚本", config: "配置", asset: "资源", binary: "二进制" };
+const englishCategories = { entry: "Entry", doc: "Document", script: "Script", config: "Config", asset: "Asset", binary: "Binary" };
 
-export function FileTree({ files, active, choose }: { files: File[]; active: string; choose: (path: string) => void }) {
+export function FileTree({ files, active, choose, language = "zh-CN" }: {
+  files: File[]; active: string; choose: (path: string) => void; language?: ContentLanguage;
+}) {
+  const english = language === "en";
+  const categories = english ? englishCategories : fileCategories;
+  const label = english ? "Skill file tree" : "Skill 目录文件树";
   const root = directory();
   for (const file of files) {
     let branch = root;
@@ -24,13 +31,14 @@ export function FileTree({ files, active, choose }: { files: File[]; active: str
       <button type="button" aria-current={file.path === active ? "true" : undefined} title={file.path}
         onClick={() => choose(file.path)}>
         <span className="mono">{file.path.split("/").at(-1)}</span>
-        <small>{fileCategories[file.category]}{file.referenced ? " · 已引用" : ""}{file.truncated ? " · 截断" : ""}</small>
+        <small>{categories[file.category]}{file.referenced ? (english ? " · Referenced" : " · 已引用") : ""}
+          {file.truncated ? (english ? " · Truncated" : " · 截断") : ""}</small>
       </button>
     </li>)}</ul>;
   }
   return <details className="file-tree" open>
-    <summary>Skill 目录文件树</summary>
-    <nav aria-label="Skill 目录文件树">{render(root)}</nav>
+    <summary>{label}</summary>
+    <nav aria-label={label}>{render(root)}</nav>
   </details>;
 }
 

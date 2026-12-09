@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
 import type { PartialAnalysis, ProgressEvent } from "@/lib/analysis/progress";
@@ -8,32 +8,29 @@ import type { AnalysisTarget } from "@/lib/analysis/service";
 import { followAnalysis, startAnalysis } from "./analysis-client";
 import { AnalysisProgress, type StageState } from "./analysis-progress";
 import { Icon } from "./icon";
-import { takeTrigger } from "./navigation";
 
-export function AnalysisAction({ target, token, retry = false, auto = false, initialError, analysisId }: {
-  target: AnalysisTarget; token: string | null; retry?: boolean; auto?: boolean; initialError?: string; analysisId?: string;
+export function AnalysisAction({ target, token }: {
+  target: AnalysisTarget; token: string | null;
 }) {
   const router = useRouter();
-  const [working, setWorking] = useState(Boolean(analysisId));
+  const [working, setWorking] = useState(false);
   const [refreshing, startTransition] = useTransition();
-  const [error, setError] = useState<string | undefined>(initialError);
+  const [error, setError] = useState<string>();
   const [progress, setProgress] = useState<StageState>({});
   const [partial, setPartial] = useState<PartialAnalysis | null>(null);
   const [degraded, setDegraded] = useState(false);
   const [elapsed, setElapsed] = useState(0);
-  const shouldRetry = retry || Boolean(error);
-  const started = useRef(false);
   const active = useRef<AbortController | null>(null);
 
-  const run = useCallback(async (existing?: string) => {
-    if (active.current || (!existing && !token)) return;
+  async function run() {
+    if (active.current || !token) return;
     const controller = new AbortController();
     active.current = controller;
     setWorking(true);
     setError(undefined);
     setDegraded(false);
     setElapsed(0);
-    setProgress(existing ? {} : {
+    setProgress({
       repository: { stage: "repository", status: "running", message: "正在校验仓库与目录信息…" },
     });
     setPartial(null);
@@ -53,12 +50,12 @@ export function AnalysisAction({ target, token, retry = false, auto = false, ini
       if (event.event === "error" && event.data.degraded) setDegraded(true);
     }
     try {
-      if (existing) await followAnalysis(existing, controller.signal, receive);
-      else if (token) {
-        const job = await startAnalysis(target, token, controller.signal, shouldRetry);
-        if (job.status !== "done") await followAnalysis(job.analysisId, controller.signal, receive);
-      }
-      startTransition(() => router.refresh());
+      const job = await startAnalysis(target, token, controller.signal, true);
+      const result = job.status === "done" ? job : await followAnalysis(job.analysisId, controller.signal, receive);
+      startTransition(() => {
+        if (result.canonicalUrl !== window.location.pathname) router.replace(result.canonicalUrl);
+        else router.refresh();
+      });
     } catch (failure) {
       if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : "解析失败，请重试。");
     } finally {
@@ -67,7 +64,7 @@ export function AnalysisAction({ target, token, retry = false, auto = false, ini
         setWorking(false);
       }
     }
-  }, [router, shouldRetry, target, token]);
+  }
 
   useEffect(() => {
     if (!working) return;
@@ -83,25 +80,13 @@ export function AnalysisAction({ target, token, retry = false, auto = false, ini
     active.current = null;
   }, []);
 
-  useEffect(() => {
-    let cancelled = false;
-    void Promise.resolve().then(() => {
-      if (cancelled || !auto || started.current) return;
-      started.current = true;
-      const shouldStart = takeTrigger();
-      if (analysisId || shouldStart) void run(analysisId);
-    });
-    return () => { cancelled = true; };
-  }, [analysisId, auto, run]);
-
   const busy = working || refreshing;
   return <div className="analysis-action">
     <div className="analysis-action-bar">
-      <button type="button" className={shouldRetry ? "secondary-button" : "primary-button"} onClick={() => void run()} disabled={busy || !token}>
-        <Icon name={shouldRetry || busy ? "refresh" : "search"} />{busy ? "正在解析…" : shouldRetry ? "重试" : "开始解析"}
+      <button type="button" className="secondary-button" onClick={() => void run()} disabled={busy || !token}>
+        <Icon name="refresh" />{busy ? "正在解析…" : "重试"}
       </button>
-      {analysisId && busy && <p className="analysis-status" role="status">正在解析中，已为你接入进度</p>}
-      {!token && !analysisId && <p className="analysis-status" role="status">解析服务暂未配置。</p>}
+      {!token && <p className="analysis-status" role="status">解析服务暂未配置。</p>}
     </div>
     {(busy || partial) && <AnalysisProgress progress={progress} partial={partial} degraded={degraded}
       commit={target.commitSha} skill={target.skillPath} elapsed={elapsed} />}

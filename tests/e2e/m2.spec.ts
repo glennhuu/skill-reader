@@ -34,6 +34,7 @@ test("streams a live analysis, renders its evidence and reuses a successful resu
   await flow.getByRole("button", { name: "准备字段" }).click();
   await expect(evidence.getByRole("combobox", { name: "选择文件" })).toHaveValue("references/forms.md");
 
+  expect((await request.get(path(second), { maxRedirects: 0 })).status()).toBe(307);
   const duplicate = await request.get(path(second), { maxRedirects: 0 });
   expect(duplicate.status()).toBe(301);
   const repeated = await request.post("/api/analyses", { data: { ...payload, retry: true },

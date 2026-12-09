@@ -3,9 +3,9 @@ import { type ContentLanguage, defaultContentLanguage, normalizeContentLanguage 
 export const triggerKey = "skill_reader_in_app_trigger";
 export const contentLangKey = "skill_reader_content_lang";
 
-export function markInApp() {
+export function markInApp(path: string, input?: string) {
   try {
-    sessionStorage.setItem(triggerKey, "1");
+    sessionStorage.setItem(triggerKey, JSON.stringify({ path, input }));
   } catch {
     // Explicit analysis remains available when browser storage is disabled.
   }
@@ -21,11 +21,15 @@ export function clearInApp() {
 
 export function takeTrigger() {
   try {
-    const enabled = sessionStorage.getItem(triggerKey) === "1";
+    const marked = sessionStorage.getItem(triggerKey);
     clearInApp();
-    return enabled;
+    if (!marked) return null;
+    const trigger = JSON.parse(marked) as { path?: string; input?: string };
+    const normalize = (path: string) => path.split("/").map((segment, index) =>
+      index === 2 || index === 3 ? segment.toLowerCase() : segment).join("/");
+    return typeof trigger?.path === "string" && normalize(trigger.path) === normalize(window.location.pathname) ? trigger : null;
   } catch {
-    return false;
+    return null;
   }
 }
 

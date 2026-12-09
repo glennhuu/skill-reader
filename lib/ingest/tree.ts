@@ -14,7 +14,8 @@ export type TreeEntry = {
 type TreeResponse = { sha: string; truncated: boolean; tree: TreeEntry[] };
 export type RepositoryTree = { rootSha: string; entries: Map<string, TreeEntry> };
 
-const trees = new ExpiringCache<TreeResponse>(10 * 60_000, 24);
+const globals = globalThis as typeof globalThis & { skillReaderTrees?: ExpiringCache<TreeResponse> };
+const trees = globals.skillReaderTrees ??= new ExpiringCache<TreeResponse>(10 * 60_000, 24);
 const tooLarge = () => new RequestError("TREE_TOO_LARGE", "仓库目录过大，请使用更具体的 Skill 子目录链接。", 413);
 
 function fetchTree(client: GitHubClient, repo: Repository, sha: string, recursive: boolean) {

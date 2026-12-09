@@ -1,24 +1,24 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
-import { cache } from "react";
 
 import { AnalysisAction } from "@/components/reader/analysis-action";
+import { AnalyzingPage, ResolvedSkillList } from "@/components/reader/analyzing-page";
+import { analyzingTitle, CrawlerAnalysisNotice } from "@/components/reader/analyzing-frame";
 import { CopyLink } from "@/components/reader/copy";
 import { resultForReader } from "@/components/reader/data";
 import { fileCategories } from "@/components/reader/file-tree";
 import { Icon } from "@/components/reader/icon";
 import { ResultWorkspace } from "@/components/reader/result";
 import { githubSource, GitHubLink, ReaderShell } from "@/components/reader/shell";
-import { SkillList } from "@/components/reader/skill-list";
 import { isCrawler, issueAnalysisToken, issueSelectionTokens } from "@/lib/analysis/token";
 import { hasOtherCommit, repositoryAnalyses } from "@/lib/db/results";
-import { discoverFrontmatter, fallbackName } from "@/lib/discover";
 import { summarizeSkills } from "@/lib/discover/summaries";
 import { GitHubClient } from "@/lib/github/client";
-import { RequestError } from "@/lib/github/error";
-import { resolveTreeEntry, treeParamsHeader, type TreeParams } from "@/lib/routing/entry";
-import { treeUrl } from "@/lib/routing/paths";
+import { treeUrl, type TreeParams } from "@/lib/routing/paths";
+import type { MirrorTarget } from "@/lib/routing/resolution";
+import { readySkill } from "@/lib/routing/resolve-skill";
+import { loadTreePage, requestTreeParams } from "@/lib/routing/tree-request";
 import type { AnalysisResult } from "@/lib/schema/analysis";
 import { cleanText } from "@/lib/utils";
 
@@ -27,26 +27,11 @@ function skillDisplayName({ graph: { overview }, source }: AnalysisResult) {
 }
 
 type Props = { params: Promise<TreeParams> };
-const load = cache(async (owner: string, repo: string, ref: string, path: string) => {
-  try {
-    return await resolveTreeEntry({ owner, repo, ref, path: JSON.parse(path) });
-  } catch (error) {
-    if (error instanceof RequestError && error.status === 404) return { kind: "notFound" } as const;
-    if (error instanceof RequestError) return { kind: "error", message: error.message } as const;
-    throw error;
-  }
-});
-
-async function loadFrom(props: Props) {
-  const normalized = (await headers()).get(treeParamsHeader);
-  const { owner, repo, ref, path }: TreeParams = normalized ? JSON.parse(decodeURIComponent(normalized)) : await props.params;
-  return load(owner, repo, ref, JSON.stringify(path ?? []));
-}
-
 export async function generateMetadata(props: Props): Promise<Metadata> {
-  const entry = await loadFrom(props);
+  const params = await requestTreeParams() ?? await props.params;
+  const entry = await loadTreePage(params);
   const noindex = { robots: "noindex" };
-  if (entry.kind !== "result" || !entry.row.result) return { title: "Skill Reader", ...noindex };
+  if (entry.kind !== "result" || !entry.row.result) return { title: analyzingTitle, ...noindex };
   const result = entry.row.result;
   const name = skillDisplayName(result);
   const description = cleanText(result.graph.overview.purpose.text, 120) || `查看 ${name} 的用途、执行流程与风险提示。`;
@@ -61,43 +46,32 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 }
 
 export default async function TreePage(props: Props) {
-  const entry = await loadFrom(props);
+  const params = await requestTreeParams() ?? await props.params;
+  const entry = await loadTreePage(params);
   const crawler = isCrawler((await headers()).get("user-agent") ?? "");
   if (entry.kind === "missing" || entry.kind === "notFound") notFound();
   if (entry.kind === "redirect") redirect(entry.url);
+  const initial: MirrorTarget = { kind: "tree", owner: params.owner, repo: params.repo, segments: [params.ref, ...(params.path ?? [])] };
+  if (entry.kind === "mirror") {
+    return crawler ? <CrawlerAnalysisNotice target={initial} /> : <AnalyzingPage initial={initial} />;
+  }
   if (entry.kind === "error") {
-    return <ReaderShell><section className="reader-card padded"><h1>暂时无法读取 Skill</h1><p>{entry.message}</p></section></ReaderShell>;
+    return crawler ? <CrawlerAnalysisNotice target={initial} /> : <AnalyzingPage initial={initial} initialError={entry.message} />;
   }
   if (entry.kind === "selection") {
-    const items = await summarizeSkills(new GitHubClient(), entry.input, entry.input.commitSha, entry.directories);
-    return <ReaderShell repository={entry.input} title={<section className="reader-card padded">
-      <h1>选择 Skill</h1><p className="muted">{entry.input.skillPath || "仓库根目录"} · {items.length} 个 Skill</p>
-    </section>}>
-      <SkillList items={items} repository={entry.input} commitSha={entry.input.commitSha}
-        tokens={crawler ? [] : issueSelectionTokens(entry.input, items)} />
-    </ReaderShell>;
+    const { input } = entry;
+    const items = await summarizeSkills(new GitHubClient(), input, input.commitSha, entry.directories);
+    return <ResolvedSkillList listing={{
+      kind: "selection", repository: input, commitSha: input.commitSha, skillPath: input.skillPath,
+      canonicalUrl: treeUrl(input.owner, input.repo, input.commitSha, input.skillPath),
+      items, tokens: crawler ? [] : issueSelectionTokens(input, items),
+    }} />;
   }
   if (entry.kind === "pending") {
-    const { input, skill } = entry;
-    const frontmatter = skill ? await discoverFrontmatter(new GitHubClient(), input, input.commitSha, skill).catch(() => null) : null;
-    const active = "analysisId" in entry ? entry.analysisId : undefined;
-    const error = "error" in entry ? entry.error : undefined;
-    const name = frontmatter?.name ?? ("name" in entry ? entry.name : fallbackName(input, input.skillPath));
-    return <ReaderShell repository={input} name={name} title={<section className="reader-card title-card">
-      <div className="title-row"><div className="title-origin"><h1>{name}</h1>
-        <span className="mono">{input.owner}/{input.repo} @{input.commitSha.slice(0, 7)}</span>
-      </div><GitHubLink href={githubSource(input, "tree", input.commitSha, input.skillPath)} /></div>
-      {frontmatter?.description && <p>{frontmatter.description}</p>}
-    </section>}>
-      <section className="reader-card padded pending-card">
-        <h2>{active ? "解析进度" : "待解析"}</h2>
-        <p className="muted">{input.skillPath || "仓库根目录"}{skill && ` · ${skill.files.length} 个文件`}</p>
-        {!crawler && <>
-          <AnalysisAction target={input} token={issueAnalysisToken(input)} auto retry={Boolean(error)} initialError={error} analysisId={active} />
-          <noscript>请启用 JavaScript 以开始解析。</noscript>
-        </>}
-      </section>
-    </ReaderShell>;
+    const preset = await readySkill(new GitHubClient(), entry);
+    return crawler
+      ? <CrawlerAnalysisNotice target={initial} name={preset.skill.name} description={preset.skill.description} />
+      : <AnalyzingPage initial={initial} preset={preset} />;
   }
   const result = entry.row.result!;
   const { source, meta, graph } = result;
@@ -134,7 +108,7 @@ export default async function TreePage(props: Props) {
       </div>
     </div>
     {meta.degraded && !crawler && <div className="title-retry">
-      <AnalysisAction retry target={target} token={issueAnalysisToken(target)} />
+      <AnalysisAction target={target} token={issueAnalysisToken(target)} />
     </div>}
     {siblings.length > 0 && <details className="skill-switch"><summary>切换同仓库 Skill</summary><ul>{siblingLinks}</ul></details>}
     {meta.degraded && <p className="title-note"><Icon name="info" />基础结构视图（未启用 AI 解析）</p>}

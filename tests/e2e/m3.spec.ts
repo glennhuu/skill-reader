@@ -163,11 +163,11 @@ test.describe("M3 visual reader", () => {
     await expect(overview.getByRole("button", { name: "展开", exact: true })).toHaveAttribute("aria-expanded", "false");
 
     const plain = await browser.newContext({ javaScriptEnabled: false, baseURL });
-    try {执行流程（AI 总结）
+    try {
       const document = await plain.newPage();
       await document.goto(skill);
       await expect(document.locator(".flow-panel noscript p")).toContainText("启用 JavaScript 可使用交互流程图。");
-      await expect(document.getByRole("region", { name: "执行流程（大白话版）" })).toContainText("运行本地脚本 scripts/fill.py");
+      await expect(document.getByRole("region", { name: "执行流程（AI 总结）" })).toContainText("运行本地脚本 scripts/fill.py");
     } finally {
       await plain.close();
     }

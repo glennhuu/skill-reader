@@ -3,12 +3,12 @@ import { describe, expect, it, vi } from "vitest";
 import { GitHubClient } from "../../lib/github/client";
 import { normalizeGitHubTarget, resolveRouteRef } from "../../lib/routing/github";
 import { parseGitHubInput } from "../../lib/routing/input";
-import { treeUrl } from "../../lib/routing/paths";
+import { blobUrl, mirrorUrlForTarget, treeUrl } from "../../lib/routing/paths";
 
 const sha = "abc1234" + "e".repeat(33);
 const repo = { owner: "ExampleOrg", repo: "SkillBox" };
 
-function mockClient() {
+function mockClient(baseUrl = "http://mock.test") {
   const request = vi.fn<typeof fetch>(async (input) => {
     const path = new URL(String(input)).pathname;
     if (path.endsWith("/branches")) return Response.json([{ name: "feature" }, { name: "feature/x" }]);
@@ -17,7 +17,7 @@ function mockClient() {
     return Response.json({ full_name: "ExampleOrg/SkillBox", default_branch: "main" });
   });
   return { request, client: new GitHubClient({
-    GITHUB_API_BASE_URL: "http://mock.test", GITHUB_RAW_BASE_URL: "http://mock.test/raw",
+    GITHUB_API_BASE_URL: baseUrl, GITHUB_RAW_BASE_URL: "http://mock.test/raw",
     GITHUB_CODELOAD_BASE_URL: "http://mock.test/archive", GITHUB_TIMEOUT_MS: 1000,
   }, request) };
 }
@@ -39,6 +39,20 @@ describe("GitHub target", () => {
     });
     expect(treeUrl(repo.owner, repo.repo, sha, "My Skill/表单")).toBe(`/github/ExampleOrg/SkillBox/tree/${sha}/My%20Skill/%E8%A1%A8%E5%8D%95`);
     expect(treeUrl(repo.owner, repo.repo, sha)).toBe(`/github/ExampleOrg/SkillBox/tree/${sha}`);
+  });
+
+  it.each([
+    ["ExampleOrg/SkillBox", "/github/ExampleOrg/SkillBox"],
+    ["ExampleOrg/SkillBox/My Skill/表单", "/github/ExampleOrg/SkillBox/tree/HEAD/My%20Skill/%E8%A1%A8%E5%8D%95"],
+    ["github.com/ExampleOrg/SkillBox/tree/feature/x/My Skill", "/github/ExampleOrg/SkillBox/tree/feature/x/My%20Skill"],
+    ["github.com/ExampleOrg/SkillBox/blob/feature%2Fx/My Skill/SKILL.md", "/github/ExampleOrg/SkillBox/blob/feature%2Fx/My%20Skill/SKILL.md"],
+  ])("mirrors %s", (input, expected) => {
+    expect(mirrorUrlForTarget(parseGitHubInput(input)!)).toBe(expected);
+  });
+
+  it("encodes blob refs and file names independently", () => {
+    expect(blobUrl(repo.owner, repo.repo, ["feature/x", "foo #1", "SKILL.md"]))
+      .toBe("/github/ExampleOrg/SkillBox/blob/feature%2Fx/foo%20%231/SKILL.md");
   });
 
   it.each([
@@ -68,5 +82,17 @@ describe("GitHub target", () => {
     expect(await resolveRouteRef(client, repo, ["feature/x", "Skills", "anything.py"], "blob")).toEqual({
       url: treeUrl(repo.owner, repo.repo, "feature/x", "Skills"), status: 301,
     });
+  });
+
+  it("maps HEAD straight to the default branch without listing refs", async () => {
+    const { client, request } = mockClient("http://head.mock.test");
+    const target = parseGitHubInput("github.com/ExampleOrg/SkillBox/tree/HEAD/Skills")!;
+    expect(await normalizeGitHubTarget(client, target)).toMatchObject({ ...repo, commitSha: sha, path: "Skills" });
+    expect(await resolveRouteRef(client, repo, ["HEAD", "Skills", "SKILL.md"], "blob")).toEqual({
+      url: treeUrl(repo.owner, repo.repo, sha, "Skills"), status: 301,
+    });
+    expect(request.mock.calls.map(([url]) => new URL(String(url)).pathname)).toEqual([
+      "/repos/ExampleOrg/SkillBox", "/repos/ExampleOrg/SkillBox/commits/main",
+    ]);
   });
 });

@@ -2,6 +2,7 @@ import { repositoryAnalyses } from "../db/results";
 import type { GitHubClient } from "../github/client";
 import type { Repository } from "../routing/input";
 import { treeUrl } from "../routing/paths";
+import { cleanText } from "../utils";
 import { discoverFrontmatter, fallbackName, type SkillDirectory, type SkillSummary } from "./index";
 
 export async function summarizeSkills(client: GitHubClient, repo: Repository, commitSha: string, directories: SkillDirectory[]) {
@@ -27,4 +28,26 @@ export async function summarizeSkills(client: GitHubClient, repo: Repository, co
     summaries.push(...page);
   }
   return summaries;
+}
+
+export function storedSkills(rows: ReturnType<typeof repositoryAnalyses>) {
+  const stored = new Map<string, SkillSummary>();
+  for (const row of rows) {
+    if (row.status !== "done" || stored.has(row.skillPath)) continue;
+    stored.set(row.skillPath, {
+      skillPath: row.skillPath, treeSha: row.treeSha, name: cleanText(row.skillName, 64) || "Agent Skill",
+      description: cleanText(row.purposeSummary ?? "", 150),
+      canonicalUrl: treeUrl(row.owner, row.repo, row.canonicalCommitSha, row.skillPath), status: "done", fileCount: -1,
+    });
+  }
+  return stored;
+}
+
+export function mergeDiscoveredSkills(stored: Map<string, SkillSummary>, discovered: SkillSummary[]) {
+  for (const item of discovered) {
+    const matched = stored.get(item.skillPath);
+    if (matched?.treeSha === item.treeSha) matched.fileCount = item.fileCount;
+    else stored.set(matched ? `${item.skillPath}\0${item.treeSha}` : item.skillPath, item);
+  }
+  return [...stored.values()];
 }
