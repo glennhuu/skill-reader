@@ -49,6 +49,22 @@ test.describe("M3 visual reader", () => {
     const text = page.getByRole("region", { name: "执行流程（AI 总结）" });
     const overview = page.getByRole("region", { name: "Skill 概览" });
     const line = (number: number) => evidence.locator(`[data-line="${number}"][data-highlighted="true"]`);
+    const metricsToggle = overview.getByRole("button", { name: "体量明细" });
+    const tiers = overview.getByRole("table", { name: "上下文用量估算" });
+    await expect(metricsToggle).toHaveAttribute("aria-expanded", "false");
+    await expect(tiers).toBeHidden();
+    await metricsToggle.click();
+    await expect(metricsToggle).toHaveAttribute("aria-expanded", "true");
+    await expect(tiers.getByRole("rowheader")).toHaveText(["常驻", "激活", "引用上限"]);
+    await metricsToggle.click();
+    await expect(tiers).toBeHidden();
+
+    const packageItem = overview.getByRole("button", { name: /依赖.*pypdf/ });
+    await packageItem.click();
+    await expect(packageItem).toHaveAttribute("aria-pressed", "true");
+    await expect(line(1)).toContainText("import pypdf");
+    await page.keyboard.press("Escape");
+
     const node = flow.getByRole("button", { name: "检查是否扫描" });
     await expect(flow.getByText("1 个节点未能定位原文")).toBeVisible();
     await expect(flow.getByRole("button", { name: "询问用户确认 未验证" })).toHaveAttribute("title", "AI 未能定位原文依据，请谨慎参考");
@@ -158,6 +174,7 @@ test.describe("M3 visual reader", () => {
 
     await overview.getByRole("button", { name: "收起" }).click();
     await expect(overview.getByText("1 项输入 · 1 项输出", { exact: false })).toBeVisible();
+    await expect(overview.getByText(/激活约 .* tokens · 磁盘/)).toBeVisible();
     await page.reload();
     await expect(overview.getByRole("button", { name: "展开", exact: true })).toHaveAttribute("aria-expanded", "false");
 

@@ -1,7 +1,7 @@
 import type { ContentLanguage } from "@/lib/lang";
-import type { ReaderResult } from "./data";
+import type { AnalysisResult } from "@/lib/schema/analysis";
 
-type File = ReaderResult["graph"]["files"][number];
+type File = AnalysisResult["graph"]["files"][number];
 type Directory = { directories: Map<string, Directory>; files: File[] };
 const directory = (): Directory => ({ directories: new Map(), files: [] });
 export const fileCategories = { entry: "入口", doc: "文档", script: "脚本", config: "配置", asset: "资源", binary: "二进制" };

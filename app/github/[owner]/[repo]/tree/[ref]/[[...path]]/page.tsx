@@ -12,8 +12,9 @@ import { Icon } from "@/components/reader/icon";
 import { ResultWorkspace } from "@/components/reader/result";
 import { githubSource, GitHubLink, ReaderShell } from "@/components/reader/shell";
 import { SkillSwitcher } from "@/components/reader/skill-switcher";
+import { formatBytes, formatTokens } from "@/lib/analysis/metrics";
 import { canIssueAnalysisToken, isCrawler, issueAnalysisToken } from "@/lib/analysis/token";
-import { hasOtherCommit, repositoryAnalyses } from "@/lib/db/results";
+import { hasOtherCommit, loadSavedFiles, repositoryAnalyses } from "@/lib/db/results";
 import { discoverSiblingSkills, summarizeSkills } from "@/lib/discover/summaries";
 import { GitHubClient } from "@/lib/github/client";
 import { treeUrl, type TreeParams } from "@/lib/routing/paths";
@@ -75,6 +76,9 @@ export default async function TreePage(props: Props) {
       : <AnalyzingPage initial={initial} preset={preset} />;
   }
   const result = entry.row.result!;
+  const savedFiles = loadSavedFiles(result.analysisId);
+  const readerResult = resultForReader(result, savedFiles);
+  const { footprint } = readerResult.metrics;
   const { source, meta, graph } = result;
   const name = skillDisplayName(result);
   const target = { owner: source.owner, repo: source.repo, commitSha: source.canonicalCommitSha, skillPath: source.skillPath };
@@ -120,13 +124,18 @@ export default async function TreePage(props: Props) {
     {unchanged && <p className="title-note">此版本内容自 commit <code>{source.canonicalCommitSha.slice(0, 7)}</code> 起未变化</p>}
     {newer && <a className="github-link" href={treeUrl(source.owner, source.repo, newer.canonicalCommitSha, source.skillPath)}>有更新版本 →</a>}
   </section>}>
-    <ResultWorkspace result={resultForReader(result)} />
+    <ResultWorkspace result={readerResult} />
     <section className="reader-card padded result-metadata">
       <h2>文件结构</h2>
-      <ul>{graph.files.map((file) => <li key={file.path}>
+      <p className="file-structure-summary">共 {footprint.disk.fileCount} 个文件 · 总计 {formatBytes(footprint.disk.totalBytes)}</p>
+      <ul>{readerResult.graph.files.map((file) => <li key={file.path}>
         <a className="mono" href={githubSource(source, "blob", source.canonicalCommitSha, [source.skillPath, file.path].filter(Boolean).join("/"))}
           target="_blank" rel="noopener noreferrer nofollow">{file.path}</a>
-        <small> · {fileCategories[file.category]} · {file.size.toLocaleString("zh-CN")} B</small>
+        <small> · {fileCategories[file.category]} · {formatBytes(file.size)}
+          {file.lines !== null && ` · ${file.lines} 行`}
+          {file.estimatedTokens !== null && ` · ${formatTokens(file.estimatedTokens, { truncated: file.truncated })} tokens`}
+          {file.referenced && " · 已引用"}
+        </small>
       </li>)}</ul>
     </section>
     {versions.length > 1 && <section className="reader-card padded result-metadata">

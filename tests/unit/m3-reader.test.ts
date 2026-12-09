@@ -228,6 +228,16 @@ describe("M3 reader", () => {
     const degradedHtml = renderToStaticMarkup(createElement(ResultWorkspace, { result: resultForReader(degraded) }));
     expect(degradedHtml).toContain("<h2>文档章节大纲</h2>");
     expect(degradedHtml).not.toContain("执行流程（AI 总结）");
+    expect(degradedHtml).toContain('class="overview-single"');
+    expect(degradedHtml.match(/>功能说明</g)).toHaveLength(1);
+    expect(degradedHtml).not.toMatch(/>用途<|>何时触发</);
+
+    const distinct = { ...degraded, graph: { ...degraded.graph, overview: {
+      ...degraded.graph.overview, triggers: { text: "When a report arrives.", citations: [] },
+    } } };
+    const distinctHtml = renderToStaticMarkup(createElement(ResultWorkspace, { result: resultForReader(distinct) }));
+    expect(distinctHtml).toContain(">用途<");
+    expect(distinctHtml).toContain(">何时触发<");
 
     const analyzed = {
       ...degraded,
@@ -241,6 +251,10 @@ describe("M3 reader", () => {
       },
     };
     const analyzedHtml = renderToStaticMarkup(createElement(ResultWorkspace, { result: resultForReader(analyzed) }));
+    expect(analyzedHtml).toContain('class="overview-two"');
+    expect(analyzedHtml).toContain(">用途<");
+    expect(analyzedHtml).toContain(">何时触发<");
+    expect(analyzedHtml).not.toContain(">功能说明<");
     expect(analyzedHtml).toContain("<h2>执行流程（AI 总结）</h2>");
     expect(analyzedHtml).toContain("拿到文件后先检查是否为扫描件，再生成汇总报告。");
     expect(analyzedHtml).toContain("先检查输入文件：如果是扫描件就先跑 OCR；否则直接提取正文。");
@@ -251,6 +265,68 @@ describe("M3 reader", () => {
     expect(legacy.graph.plainFlow?.steps.length).toBeGreaterThan(0);
     const legacyHtml = renderToStaticMarkup(createElement(ResultWorkspace, { result: legacy }));
     expect(legacyHtml).toContain("<h2>执行流程（AI 总结）</h2>");
+  });
+
+  test("renders the headline footprint and a collapsed drawer with all three tiers and disk categories", () => {
+    const content = "# Demo\n" + "字".repeat(2000);
+    const fs: VirtualFS = { files: new Map([
+      ["SKILL.md", { path: "SKILL.md", content, kind: "text", size: Buffer.byteLength(content), sha256: "hash", truncated: true }],
+      ["asset.png", { path: "asset.png", kind: "binary", size: 1024, sha256: "hash", truncated: false }],
+    ]) };
+    const analyzed = buildDegradedResult(fs, "SKILL.md",
+      { ...repository, canonicalCommitSha: commitSha, treeSha: oldCommit, skillPath: "" },
+      { id: "footprint", lang: "zh-CN", pipelineVersion: "3", createdAt: new Date(), updatedAt: new Date(), durationMs: 0 });
+    const reader = resultForReader(analyzed, fs);
+    const html = renderToStaticMarkup(createElement(ResultWorkspace, { result: reader }));
+
+    expect(reader.graph.files.map(({ estimatedTokens }) => estimatedTokens)).toEqual([2002, null]);
+    expect(html).toContain('aria-label="Skill 概览"');
+    expect(html).toContain(">概览</h2>");
+    expect(html).toContain("激活≥ 约 2k tokens");
+    expect(html).toContain('class="entry-weight entry-weight-medium">适中');
+    expect(html).toContain("磁盘 6.9 KB · 2 个文件");
+    const controls = html.match(/aria-expanded="false" aria-controls="([^"]+)">体量明细/);
+    expect(controls).not.toBeNull();
+    expect(html).toContain(`class="footprint-details" id="${controls?.[1]}" hidden=""`);
+    expect(html).toContain('scope="row">常驻');
+    expect(html).toContain('scope="row">激活');
+    expect(html).toContain('scope="row">引用上限');
+    expect(html).toContain("含 0 个引用文档");
+    expect(html).toContain("≥ 表示文件已截断");
+    expect(html).toContain("文档与入口");
+    expect(html).toContain("资源与二进制");
+    expect(html).toContain("未检出额外运行环境、依赖安装或 API Key 要求");
+    expect(html).toContain("规则已扫描 1 个文本文件未命中已知模式；另有 1 个资源/二进制或未拉取文件未扫描（静态检测不代表安全背书）");
+  });
+
+  test("renders cited and uncited preparation items, coverage with and without hits, and no raw source", () => {
+    const content = [
+      "---", "name: demo", "allowed-tools: Read", "---", "# Demo", "```sh",
+      "pip install openpyxl", 'export SERVICE_API_KEY="RAW_CITATION_ONLY"', "```",
+    ].join("\n");
+    const fs: VirtualFS = { files: new Map([
+      ["SKILL.md", { path: "SKILL.md", content, kind: "text", size: Buffer.byteLength(content), sha256: "hash", truncated: false }],
+      ["setup.sh", { path: "setup.sh", content: "ORIGINAL_FILE_API_ONLY_LINE", size: 27, kind: "text", sha256: "hash", truncated: false }],
+    ]) };
+    const analyzed = buildDegradedResult(fs, "SKILL.md",
+      { ...repository, canonicalCommitSha: commitSha, treeSha: oldCommit, skillPath: "" },
+      { id: "checklist", lang: "zh-CN", pipelineVersion: "3", createdAt: new Date(), updatedAt: new Date(), durationMs: 0 });
+    const reader = resultForReader(analyzed, fs);
+    const html = renderToStaticMarkup(createElement(ResultWorkspace, { result: reader }));
+    expect(html).toContain("<h3>使用前准备</h3>");
+    expect(html).not.toContain("依赖与工具");
+    expect(html).toContain('<div class="prerequisite-item muted">');
+    expect(html).toContain(">Shell</span>");
+    expect(html).toMatch(/<button[^>]*class="prerequisite-item"[^>]*><small[^>]*>依赖<\/small><span>openpyxl<\/span>/);
+    expect(html).toContain(">SERVICE_API_KEY</span>");
+    expect(html).toContain(">Read</span>");
+    expect(html).toContain("已扫描 2/2 个文件 · 静态检测不代表安全背书");
+    expect(html).not.toMatch(/RAW_CITATION_ONLY|ORIGINAL_FILE_API_ONLY_LINE|未检测到风险规则命中/);
+    expect(JSON.stringify(reader)).not.toMatch(/"quote"|RAW_CITATION_ONLY|ORIGINAL_FILE_API_ONLY_LINE/);
+
+    const noHits = resultForReader({ ...analyzed, graph: { ...analyzed.graph, risks: [] } }, fs);
+    const noHitsHtml = renderToStaticMarkup(createElement(ResultWorkspace, { result: noHits }));
+    expect(noHitsHtml).toContain("规则已扫描全部 2 个文本文件，未命中已知风险模式（静态检测不代表安全背书）");
   });
 });
 
