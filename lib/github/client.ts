@@ -7,6 +7,25 @@ export type GitHubConfig = Pick<ReturnType<typeof parseEnv>,
   "GITHUB_API_BASE_URL" | "GITHUB_RAW_BASE_URL" | "GITHUB_CODELOAD_BASE_URL" | "GITHUB_TOKEN" | "GITHUB_TIMEOUT_MS"
 >;
 
+const responseUrls = new WeakMap<Response, string>();
+
+export async function readGitHubResponse<T>(response: Response, read: (url: string) => Promise<T>, signal?: AbortSignal): Promise<T> {
+  const url = responseUrls.get(response) ?? response.url;
+  try {
+    signal?.throwIfAborted();
+    const result = await read(url);
+    signal?.throwIfAborted();
+    return result;
+  } catch (cause) {
+    signal?.throwIfAborted();
+    if (cause instanceof RequestError) throw cause;
+    throw new RequestError("GITHUB_UNAVAILABLE", "暂时无法连接 GitHub，请稍后重试。", 502, {
+      detail: `读取 GitHub 响应失败（${url}）`,
+      cause,
+    });
+  }
+}
+
 export class GitHubClient {
   constructor(private readonly config: GitHubConfig = parseEnv(process.env), private readonly request = fetch) {}
 
@@ -19,6 +38,7 @@ export class GitHubClient {
   }
 
   private async get(base: string, path: string, api: boolean, signal?: AbortSignal) {
+    signal?.throwIfAborted();
     const timeout = AbortSignal.timeout(this.config.GITHUB_TIMEOUT_MS);
     const headers: Record<string, string> = { "User-Agent": "Skill-Reader" };
     if (api) {
@@ -34,14 +54,18 @@ export class GitHubClient {
         signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
       });
     } catch (cause) {
+      signal?.throwIfAborted();
       throw new RequestError("GITHUB_UNAVAILABLE", "暂时无法连接 GitHub，请稍后重试。", 502, {
         detail: `请求 GitHub 接口失败（${url}）`,
         cause,
       });
     }
+    responseUrls.set(response, url);
     if (!response.ok) {
       const remaining = response.headers.get("x-ratelimit-remaining");
-      const snippet = (await response.text().catch(() => "")).replace(/\s+/g, " ").trim().slice(0, 300);
+      const body = await response.text().catch(() => "");
+      signal?.throwIfAborted();
+      const snippet = body.replace(/\s+/g, " ").trim().slice(0, 300);
       const suffix = snippet ? `，上游返回：${snippet}` : "";
       if (response.status === 404 || response.status === 422) {
         throw new RequestError("GITHUB_NOT_FOUND", "在 GitHub 上找不到这个公开仓库、版本或文件。", 404, {
@@ -63,7 +87,7 @@ export class GitHubClient {
 
   async api<T>(repository: Repository, suffix = "", signal?: AbortSignal): Promise<T> {
     const response = await this.get(this.config.GITHUB_API_BASE_URL, `/repos/${this.repo(repository)}${suffix}`, true, signal);
-    return response.json();
+    return readGitHubResponse(response, () => response.json(), signal);
   }
 
   raw(repository: Repository, commitSha: string, path: string, signal?: AbortSignal) {

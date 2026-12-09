@@ -4,7 +4,6 @@ const commit = "abc1234" + "a".repeat(33);
 const updated = "caf2345" + "c".repeat(33);
 const repository = "/github/ExampleOrg/Milestones";
 const skill = `${repository}/tree/${commit}/Skills/PDF%20Pack`;
-const changed = `${repository}/tree/${updated}/Skills/PDF%20Pack`;
 
 test.describe("M3 visual reader", () => {
   test.use({ baseURL: "http://127.0.0.1:3102" });
@@ -180,42 +179,97 @@ test.describe("M3 visual reader", () => {
     await expect(evidence).not.toHaveClass(/mobile-expanded/);
     await expect(node).toBeFocused();
   });
-});
 
-test("confirms batches over ten, processes all results, and exposes sibling and version links", async ({ page }) => {
-  await page.goto(`${repository}/tree/${commit}/Batch`);
-  const all = page.getByRole("button", { name: "全部解析" });
-  let calls = 0;
-  page.on("request", (request) => {
-    if (new URL(request.url()).pathname === "/api/analyses" && request.method() === "POST") calls++;
+  test("analyzes individual directory and switcher selections and keeps the bottom links indexable", async ({ page }) => {
+    const directory = `${repository}/tree/${commit}/Examples`;
+    const first = `${directory}/Skill1`;
+    const degraded = `${directory}/Skill2`;
+    const sibling = `${directory}/Skill11`;
+    const newer = `${repository}/tree/${updated}/Examples/Skill1`;
+    const analysisRequests: string[] = [];
+    page.on("request", (request) => {
+      if (new URL(request.url()).pathname === "/api/analyses" && request.method() === "POST") {
+        analysisRequests.push(request.postDataJSON().skillPath);
+      }
+    });
+    const completed = page.getByRole("heading", { name: "执行流程（AI 总结）" });
+
+    await page.goto(directory);
+    await expect(page.getByRole("button", { name: /全部解析|Analyze all/ })).toHaveCount(0);
+    await expect(page.getByRole("searchbox", { name: "搜索 Skill" })).toBeVisible();
+    const firstCard = page.getByRole("link", { name: /Example Skill 1\b.*未解析/ });
+    await expect(firstCard).toHaveAttribute("rel", "nofollow");
+    await firstCard.click();
+    await expect(page).toHaveURL(first);
+    await expect(completed).toBeVisible();
+    expect(analysisRequests).toEqual(["Examples/Skill1"]);
+
+    // A completed base view is selectable in the switcher but ineligible for the bottom links.
+    await page.goto(degraded);
+    await page.getByRole("button", { name: "开始解析" }).click();
+    await expect(page.getByText("基础结构视图（未启用 AI 解析）")).toBeVisible();
+    await page.goto(first);
+
+    const switcher = page.locator(".title-card .skill-switch");
+    const trigger = switcher.locator("summary");
+    const search = switcher.getByRole("searchbox", { name: "搜索同仓库 Skill" });
+    const unchecked = switcher.getByRole("link", { name: /Example Skill 11.*未解析/ });
+    const basic = switcher.getByRole("link", { name: /Example Skill 2.*已解析/ });
+    await expect(trigger).toHaveText("切换同仓库 Skill（共 14 个）");
+    await expect(search).toBeHidden();
+    await trigger.click();
+    await expect(search).toBeVisible();
+    await expect(switcher.locator('[aria-current="page"]')).toHaveText(/Example Skill 1.*Examples\/Skill1.*当前/);
+    await expect(basic).toHaveAttribute("href", degraded);
+    await expect(basic).toHaveAttribute("rel", "nofollow");
+    await expect(unchecked).toHaveAttribute("rel", "nofollow");
+    await expect(switcher.getByRole("link", { name: "查看仓库全部目录 →" })).toHaveAttribute("href", repository);
+
+    await search.fill("missing skill");
+    await expect(switcher.getByRole("status")).toHaveText("没有符合搜索条件的 Skill。");
+    await expect(unchecked).toHaveCount(0);
+    await search.press("Escape");
+    await expect(search).toBeHidden();
+    await expect(trigger).toBeFocused();
+    await trigger.click();
+    await trigger.press("Shift+Tab");
+    await expect(search).toBeHidden();
+    await trigger.click();
+    await page.getByRole("heading", { name: "Example Skill 1", exact: true }).click();
+    await expect(search).toBeHidden();
+
+    await trigger.click();
+    await search.fill("Examples/Skill11");
+    await expect(unchecked).toHaveCount(1);
+    await search.fill("EXAMPLE NOTES 11");
+    await expect(switcher.locator(".skill-switch-items li")).toHaveCount(1);
+    await unchecked.click();
+    await expect(page).toHaveURL(sibling);
+    await expect(completed).toBeVisible();
+    expect(analysisRequests).toEqual(["Examples/Skill1", "Examples/Skill2", "Examples/Skill11"]);
+
+    const bottom = page.locator("section.result-metadata").filter({
+      has: page.getByRole("heading", { name: "同仓库的其它 skill" }),
+    });
+    await expect(bottom.getByRole("link", { name: "Example Skill 1" })).toHaveAttribute("href", first);
+    await expect(bottom.locator(`a[href="${degraded}"], a[href="${sibling}"], a[href="${directory}/Skill3"], a[rel="nofollow"]`)).toHaveCount(0);
+    await trigger.click();
+    const analyzed = switcher.getByRole("link", { name: /Example Skill 1\b.*Examples\/Skill1\b.*已解析/ });
+    await expect(analyzed).toHaveAttribute("href", first);
+    await expect(analyzed).not.toHaveAttribute("rel", "nofollow");
+    await analyzed.click();
+    await expect(page).toHaveURL(first);
+    await expect(completed).toBeVisible();
+    expect(analysisRequests).toHaveLength(3);
+
+    await page.goto(newer);
+    await page.getByRole("button", { name: "开始解析" }).click();
+    const versions = page.locator("section.result-metadata").filter({ has: page.getByRole("heading", { name: "版本", exact: true }) });
+    await versions.getByRole("link", { name: commit.slice(0, 7) }).click();
+    await expect(page).toHaveURL(first);
+    const update = page.getByRole("link", { name: "有更新版本 →" });
+    await expect(update).toHaveAttribute("href", newer);
+    await update.click();
+    await expect(page).toHaveURL(newer);
   });
-  const confirmation = async (accept: boolean) => {
-    const dialog = page.waitForEvent("dialog");
-    const click = all.click();
-    const shown = await dialog;
-    expect(shown.type()).toBe("confirm");
-    expect(shown.message()).toMatch(/11.*较多 AI 解析调用/);
-    if (accept) await shown.accept();
-    else await shown.dismiss();
-    await click;
-  };
-  await confirmation(false);
-  expect(calls).toBe(0);
-  await confirmation(true);
-  await expect(page.getByRole("progressbar", { name: "全部解析进度" })).toHaveAttribute("value", "11");
-  await expect(page.getByText("已处理 11/11")).toBeVisible();
-  await expect(page.getByRole("link", { name: /Batch Skill 11.*已解析/ })).toHaveCount(1);
-  expect(calls).toBe(11);
-  await page.goto(skill);
-  await page.getByRole("button", { name: "开始解析" }).click();
-  await expect(page.getByRole("heading", { name: "文件结构" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "同仓库的其它 skill" })).toBeVisible();
-  await page.getByText("切换同仓库 Skill", { exact: true }).click();
-  await expect(page.locator(".skill-switch").getByRole("link", { name: "Batch Skill 11" })).toBeVisible();
-  await page.goto(changed);
-  await page.getByRole("button", { name: "开始解析" }).click();
-  await expect(page.getByRole("heading", { name: "版本", exact: true })).toBeVisible();
-  await page.goto(skill);
-  await expect(page.getByRole("link", { name: "有更新版本 →" })).toHaveAttribute("href", changed);
 });
-

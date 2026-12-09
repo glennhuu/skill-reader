@@ -14,7 +14,7 @@ import { issueAnalysisToken } from "../../lib/analysis/token";
 import { getDatabase } from "../../lib/db/results";
 import { parseEnv } from "../../lib/env";
 import { GitHubClient } from "../../lib/github/client";
-import type { VFile, VirtualFS } from "../../lib/ingest/files";
+import { readSkillEntry, type VFile, type VirtualFS } from "../../lib/ingest/files";
 import { createProvider, DraftValidationError, LLMHttpError } from "../../lib/llm/provider";
 
 const sha = "a".repeat(40);
@@ -39,7 +39,7 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-function githubClient(onRaw?: () => Promise<Response>) {
+function githubClient(onRaw?: () => Promise<Response>, includeOptionalDoc = false) {
   const request = vi.fn<typeof fetch>(async (url) => {
     const path = new URL(String(url)).pathname;
     if (path.includes("/git/trees/")) {
@@ -47,6 +47,8 @@ function githubClient(onRaw?: () => Promise<Response>) {
         sha, truncated: false, tree: [
           { path: "Demo", type: "tree", sha: treeSha, mode: "040000" },
           { path: "Demo/SKILL.md", type: "blob", sha: "d".repeat(40), mode: "100644" },
+          { path: "Demo/schema.xsd", type: "blob", sha: "e".repeat(40), mode: "100644", size: 100 },
+          ...(includeOptionalDoc ? [{ path: "Demo/notes.md", type: "blob", sha: "f".repeat(40), mode: "100644" }] : []),
         ],
       });
     }
@@ -102,7 +104,7 @@ describe("async progress stages and snapshot API", () => {
       status: "running",
       currentStage: "ingest",
       stages: {
-        ingest: { stage: "ingest", status: "running" },
+        ingest: { stage: "ingest", status: "running", progress: { done: 0, total: 1 } },
       },
     });
 
@@ -116,7 +118,24 @@ describe("async progress stages and snapshot API", () => {
     expect(stages).toContain("ingest:done");
     expect(stages).toContain("structure:done");
     expect(stages).toContain("graph:done");
+    expect(received).toContainEqual(expect.objectContaining({
+      event: "stage", data: expect.objectContaining({ stage: "ingest", status: "done", progress: { done: 1, total: 1 } }),
+    }));
     expect(received.some((item) => item.event === "partial")).toBe(true);
+  });
+
+  it("reports entry cache reuse when no files are queued for fetching", async () => {
+    const raw = vi.fn(async () => new Response("# Demo"));
+    const client = githubClient(raw);
+    await readSkillEntry(client, target, sha, {
+      path: "Demo/SKILL.md", type: "blob", sha: "d".repeat(40), mode: "100644",
+    });
+
+    const job = await analyze(target, false, client, { provider: null });
+    expect(raw).toHaveBeenCalledTimes(1);
+    expect(progressBus.snapshot(job.analysisId)?.stages.ingest).toMatchObject({
+      status: "done", progress: { done: 0, total: 0 }, message: "已复用入口缓存",
+    });
   });
 });
 
@@ -184,6 +203,15 @@ describe("Chinese backend error logging for /api/analyses", () => {
     await vi.waitFor(() => {
       expect(progressBus.snapshot(job.analysisId)?.done?.analysisId).toBe(job.analysisId);
     });
+  });
+
+  it("includes the analysis ID in optional file ingestion warnings", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const job = await analyze(target, false, githubClient(undefined, true), { provider: null });
+    expect(job.status).toBe("done");
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(
+      new RegExp(`任务=${job.analysisId} .*文件=Demo/notes\\.md.*HTTP 404`),
+    ));
   });
 
   it("logs Chinese warning details when LLM fails and falls back to degraded view", async () => {

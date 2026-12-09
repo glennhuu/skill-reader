@@ -1,18 +1,16 @@
 import { createHash } from "node:crypto";
-import { extname } from "node:path";
+import { extname, posix } from "node:path";
 import { Readable } from "node:stream";
-import { pipeline } from "node:stream/promises";
 import type { ReadableStream as NodeReadableStream } from "node:stream/web";
-import { createGunzip } from "node:zlib";
 
-import { extract } from "tar-stream";
-
+import { logAnalysisWarning } from "../analysis/log";
 import { parseEnv } from "../env";
-import { ExpiringCache, type GitHubClient } from "../github/client";
+import { ExpiringCache, readGitHubResponse, type GitHubClient } from "../github/client";
 import { RequestError } from "../github/error";
 import { waitWithSignal } from "../http/abort";
 import type { Repository } from "../routing/input";
 import { isBelow, safePath } from "../routing/paths";
+import { collectMarkdown, docExtensions, REFERENCE_DEPTH_LIMIT, scriptExtensions } from "../structure";
 import type { TreeEntry } from "./tree";
 
 export type VFile = {
@@ -23,8 +21,8 @@ export type VFile = {
   content?: string;
   truncated: boolean;
 };
-export type VirtualFS = { files: Map<string, VFile> };
-export type IngestProgress = { done: number; total: number; file?: string; mode: "raw" | "archive" };
+export type VirtualFS = { files: Map<string, VFile>; warnings?: { code: string; message: string }[] };
+export type IngestProgress = { done: number; total: number; file?: string };
 type Limits = { MAX_FILES: number; MAX_SKILL_BYTES: number; JOB_TIMEOUT_MS: number };
 
 export function skillEntryPath(fs: VirtualFS) {
@@ -37,19 +35,26 @@ const globals = globalThis as typeof globalThis & { skillReaderEntryFiles?: Expi
 const entryFiles = globals.skillReaderEntryFiles ??= new ExpiringCache<VFile>(10 * 60_000, 96);
 const entryKey = (client: GitHubClient, repo: Repository, commitSha: string, path: string) =>
   JSON.stringify([client.cacheKey(repo), commitSha, path]);
+const FETCH_CONCURRENCY = 6;
+const FETCH_ALL_LIMIT = 40;
 const sampleLimit = 8 * 1024;
-const textExtensions = new Set((
-  ".md .mdx .txt .rst .adoc .py .pyw .sh .bash .zsh .fish .js .jsx .mjs .cjs .ts .tsx .mts .cts .rb .ps1 .bat .cmd " +
-  ".pl .php .lua .go .rs .java .kt .swift .c .h .cc .cpp .cs .r .sql .json .jsonc .yaml .yml .toml .ini .cfg " +
-  ".conf .xml .html .htm .svg .css .scss .csv .tsv .tex .env .example .lock .gitignore .gitattributes"
-).split(" "));
+const textExtensions = new Set([
+  ...docExtensions, ...scriptExtensions,
+  ...(".h .sql .json .jsonc .yaml .yml .toml .ini .cfg .conf .xml .xsd .xsl .xslt .dtd .html .htm .xhtml " +
+    ".svg .css .scss .csv .tsv .tex .env .example .lock .gitignore .gitattributes .properties " +
+    ".j2 .jinja .mustache .hbs .tmpl").split(" "),
+]);
 
 function canBeText(path: string) {
-  const name = path.split("/").at(-1)!.toLowerCase();
-  return extname(name) === "" || textExtensions.has(extname(name));
+  const extension = extname(path).toLowerCase();
+  return extension === "" || textExtensions.has(extension);
 }
 
-function byteLimit() {
+function isManifest(path: string) {
+  return /(?:^|\/)package\.json$/.test(path) || /(?:^|\/)requirements(?:[-.][\w-]+)?\.txt$/i.test(path);
+}
+
+export function skillByteLimitError() {
   return new RequestError("SKILL_TOO_LARGE", "Skill 文件总大小超出限制。", 413);
 }
 
@@ -59,14 +64,14 @@ function checkEntry(entry: TreeEntry) {
   }
 }
 
-async function readFile(path: string, bytes: AsyncIterable<unknown>, addSize: (bytes: number) => void): Promise<VFile> {
+async function readFile(path: string, bytes: AsyncIterable<unknown>, addSize?: (bytes: number) => void): Promise<VFile> {
   const hash = createHash("sha256");
   const saved: Buffer[] = [];
   const possibleText = canBeText(path);
   let size = 0;
   for await (const chunk of bytes) {
     if (!(chunk instanceof Uint8Array)) throw new Error("Expected a binary file stream");
-    addSize(chunk.length);
+    addSize?.(chunk.length);
     hash.update(chunk);
     if (possibleText && size < textLimit) {
       saved.push(Buffer.from(chunk.subarray(0, Math.min(chunk.length, textLimit - size))));
@@ -87,97 +92,149 @@ async function readFile(path: string, bytes: AsyncIterable<unknown>, addSize: (b
   }
 }
 
-function readBody(response: Response) {
-  if (!response.body) throw new RequestError("MISSING_BODY", "GitHub 返回了空响应。", 502);
-  return Readable.fromWeb(response.body as NodeReadableStream<Uint8Array>);
-}
-
-async function fromArchive(
-  response: Response, wanted: Map<string, string>, skillPath: string, nestedPaths: string[],
-  addSize: (bytes: number) => void, signal: AbortSignal, onProgress?: (progress: IngestProgress) => void,
+export async function readRawFile(
+  client: Pick<GitHubClient, "raw">, repo: Repository, commitSha: string, repoPath: string, path: string,
+  signal?: AbortSignal, addSize?: (bytes: number) => void,
 ) {
-  const archive = extract();
-  const files = new Map<string, VFile>();
-  const seen = new Set<string>();
-  let root: string | undefined;
-  archive.on("entry", (header, stream, next) => {
-    const name = header.type === "directory" ? header.name.replace(/\/$/, "") : header.name;
-    const [archiveRoot, ...rest] = name.split("/");
-    const path = rest.join("/");
-    root ??= archiveRoot;
-    if (!name || !safePath(name) || archiveRoot !== root) {
-      archive.destroy(new RequestError("UNSAFE_PATH", "GitHub 压缩包包含不安全的文件路径。", 422));
-      return;
-    }
-    const local = wanted.get(path);
-    const inSkill = Boolean(path && isBelow(path, skillPath) && !nestedPaths.some((nested) => isBelow(path, nested)));
-    if ((inSkill && (header.type === "symlink" || header.type === "link")) ||
-        (local !== undefined && (header.type !== "file" || seen.has(path)))) {
-      archive.destroy(new RequestError("UNSAFE_PATH", "GitHub 压缩包包含链接或重复文件。", 422));
-      return;
-    }
-    if (local === undefined) {
-      stream.once("end", next).resume();
-      return;
-    }
-    seen.add(path);
-    void readFile(local, stream, addSize).then((file) => {
-      files.set(local, file);
-      onProgress?.({ done: files.size, total: wanted.size, file: local, mode: "archive" });
-      next();
-    }, next);
-  });
-  await pipeline(readBody(response), createGunzip(), archive, { signal });
-  if (files.size !== wanted.size) {
-    throw new RequestError("INCOMPLETE_ARCHIVE", "GitHub 压缩包缺少目录树中的文件。", 502);
-  }
-  return files;
+  const response = await client.raw(repo, commitSha, repoPath, signal);
+  return readGitHubResponse(response, (url) => {
+    if (!response.body) throw new RequestError("MISSING_BODY", "GitHub 返回了空响应。", 502, {
+      detail: `GitHub 返回了空响应（${url}）`,
+    });
+    return readFile(path, Readable.fromWeb(response.body as NodeReadableStream<Uint8Array>), addSize);
+  }, signal);
 }
 
 export async function ingestSkill(
   client: GitHubClient, repo: Repository, commitSha: string, skillPath: string,
   entries: TreeEntry[], nestedPaths: string[] = [], limits: Limits = parseEnv(process.env),
-  jobSignal?: AbortSignal, onProgress?: (progress: IngestProgress) => void,
+  jobSignal?: AbortSignal, onProgress?: (progress: IngestProgress) => void, analysisId?: string,
 ): Promise<VirtualFS> {
+  // Discovery already excludes nested skill directories from the supplied entries.
+  void nestedPaths;
   if (!safePath(skillPath)) throw new RequestError("UNSAFE_PATH", "Skill 路径无效。", 422);
   if (entries.length > limits.MAX_FILES) {
     throw new RequestError("TOO_MANY_FILES", "Skill 文件数量超出限制。", 413);
   }
-  const wanted = new Map<string, string>();
+  const paths = new Map<string, string>();
+  const files = new Map<string, VFile>();
   let expectedSize = 0;
   for (const entry of entries) {
     checkEntry(entry);
-    if (!isBelow(entry.path, skillPath) || entry.path === skillPath || wanted.has(entry.path)) {
+    const path = skillPath ? entry.path.slice(skillPath.length + 1) : entry.path;
+    if (!isBelow(entry.path, skillPath) || !path || paths.has(path)) {
       throw new RequestError("UNSAFE_PATH", "Skill 文件路径超出目录范围或重复。", 422);
     }
-    expectedSize += entry.size ?? 0;
-    wanted.set(entry.path, skillPath ? entry.path.slice(skillPath.length + 1) : entry.path);
+    const size = entry.size ?? 0;
+    expectedSize += size;
+    paths.set(path, entry.path);
+    files.set(path, {
+      path, size, sha256: `git:${entry.sha}`, kind: canBeText(path) ? "text" : "binary", truncated: false,
+    });
   }
-  if (expectedSize > limits.MAX_SKILL_BYTES) throw byteLimit();
+  if (expectedSize > limits.MAX_SKILL_BYTES) throw skillByteLimitError();
+
+  const warnings: NonNullable<VirtualFS["warnings"]> = [];
+  const fs = { files, warnings };
+  const entry = skillEntryPath(fs);
+  const docs = new Set<string>();
+  const scripts = new Set<string>();
+  const manifests = new Set<string>();
+  for (const path of files.keys()) {
+    if (path === entry) continue;
+    const extension = extname(path).toLowerCase();
+    if (docExtensions.has(extension)) docs.add(path);
+    if (scriptExtensions.has(extension)) scripts.add(path);
+    if (isManifest(path)) manifests.add(path);
+  }
 
   let size = 0;
   const controller = new AbortController();
   const signal = AbortSignal.any([controller.signal, jobSignal ?? AbortSignal.timeout(limits.JOB_TIMEOUT_MS)]);
   const addSize = (bytes: number) => {
+    signal.throwIfAborted();
     size += bytes;
-    if (size > limits.MAX_SKILL_BYTES) throw byteLimit();
+    if (size > limits.MAX_SKILL_BYTES) throw skillByteLimitError();
   };
-  const mode = wanted.size <= 15 ? "raw" : "archive";
-  onProgress?.({ done: 0, total: wanted.size, mode });
+
+  const queued = new Set<string>();
+  let done = 0;
+  const fetchBatch = async (candidates: Iterable<string>, critical: boolean) => {
+    const batch: string[] = [];
+    for (const path of candidates) {
+      if (queued.has(path)) continue;
+      queued.add(path);
+      batch.push(path);
+    }
+    if (!batch.length) return;
+    onProgress?.({ done, total: queued.size });
+    let next = 0;
+    await Promise.all(Array.from({ length: Math.min(FETCH_CONCURRENCY, batch.length) }, async () => {
+      while (next < batch.length) {
+        signal.throwIfAborted();
+        const path = batch[next++];
+        const repoPath = paths.get(path)!;
+        try {
+          files.set(path, await readRawFile(client, repo, commitSha, repoPath, path, signal, addSize));
+        } catch (error) {
+          signal.throwIfAborted();
+          if ((critical && !manifests.has(path)) || !(error instanceof RequestError) ||
+              error.code === "UNSAFE_PATH" || error.code === "SKILL_TOO_LARGE") {
+            throw error;
+          }
+          warnings.push({ code: "FILE_FETCH_FAILED", message: `暂时无法拉取文件：${path}` });
+          logAnalysisWarning({ analysisId, target: { ...repo, commitSha, skillPath }, stage: "ingest", file: repoPath,
+            note: "保留文件信息供按需读取" }, error);
+        }
+        onProgress?.({ done: ++done, total: queued.size, file: path });
+      }
+    }));
+  };
+
   try {
-    let completed = 0;
-    const files = mode === "raw"
-      ? new Map(await Promise.all([...wanted].map(async ([path, local]) => {
-        const cached = entryFiles.peek(entryKey(client, repo, commitSha, path));
-        const file = cached
-          ? { ...await waitWithSignal(cached, signal), path: local }
-          : await readFile(local, readBody(await client.raw(repo, commitSha, path, signal)), addSize);
-        if (cached) addSize(file.size);
-        onProgress?.({ done: ++completed, total: wanted.size, file: local, mode: "raw" });
-        return [local, file] as const;
-      })))
-      : await fromArchive(await client.tarball(repo, commitSha, signal), wanted, skillPath, nestedPaths, addSize, signal, onProgress);
-    return { files: new Map([...files].sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0)) };
+    signal.throwIfAborted();
+    if (entry) {
+      const cached = entryFiles.peek(entryKey(client, repo, commitSha, paths.get(entry)!));
+      if (cached) {
+        onProgress?.({ done: 0, total: 0 });
+        const file = await waitWithSignal(cached, signal);
+        addSize(file.size);
+        files.set(entry, { ...file, path: entry });
+      } else {
+        await fetchBatch([entry], true);
+      }
+    }
+
+    const referenced = new Set<string>();
+    let frontier = entry ? [entry] : [];
+    for (let depth = 0; depth < REFERENCE_DEPTH_LIMIT && frontier.length; depth++) {
+      const nextDocs = new Set<string>();
+      for (const path of frontier) {
+        const file = files.get(path)!;
+        if (file.content === undefined) continue;
+        for (const { to } of collectMarkdown(file, fs).references) {
+          referenced.add(to);
+          if (docs.has(to) && !queued.has(to)) nextDocs.add(to);
+        }
+      }
+      await fetchBatch(nextDocs, true);
+      frontier = [...nextDocs];
+    }
+
+    await fetchBatch(docs.size <= FETCH_ALL_LIMIT ? [...docs, ...manifests] : manifests, false);
+    if (scripts.size <= FETCH_ALL_LIMIT) {
+      await fetchBatch(scripts, false);
+    } else {
+      const docContents = [entry ?? "", ...docs].map((path) => files.get(path)?.content ?? "").join("\n");
+      await fetchBatch([...scripts].filter((path) =>
+        referenced.has(path) || docContents.includes(path) || docContents.includes(posix.basename(path))), false);
+    }
+
+    signal.throwIfAborted();
+    return {
+      files: new Map([...files].sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0)),
+      warnings,
+    };
   } finally {
     controller.abort();
   }
@@ -187,11 +244,11 @@ export async function readSkillEntry(client: GitHubClient, repo: Repository, com
   checkEntry(entry);
   const file = await entryFiles.get(entryKey(client, repo, commitSha, entry.path), async () => {
     const limit = parseEnv(process.env).MAX_SKILL_BYTES;
-    if ((entry.size ?? 0) > limit) throw byteLimit();
+    if ((entry.size ?? 0) > limit) throw skillByteLimitError();
     let size = 0;
-    return readFile(entry.path, readBody(await client.raw(repo, commitSha, entry.path)), (bytes) => {
+    return readRawFile(client, repo, commitSha, entry.path, entry.path, undefined, (bytes) => {
       size += bytes;
-      if (size > limit) throw byteLimit();
+      if (size > limit) throw skillByteLimitError();
     });
   });
   return file.content ?? "";

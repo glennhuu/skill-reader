@@ -6,10 +6,39 @@ import { resultForReader } from "../../components/reader/data";
 import { instanceId, type Flow, type Step } from "../../components/reader/flow-data";
 import { layoutFlow } from "../../components/reader/flow-layout";
 import { ResultWorkspace } from "../../components/reader/result";
+import { SkillList } from "../../components/reader/skill-list";
+import { SkillSwitcher } from "../../components/reader/skill-switcher";
 import { syntaxTokens } from "../../components/reader/syntax";
 import { buildDegradedResult } from "../../lib/analysis/degraded";
-import { issueSelectionTokens, verifyAnalysisToken } from "../../lib/analysis/token";
+import { canIssueAnalysisToken } from "../../lib/analysis/token";
+import type { repositoryAnalyses } from "../../lib/db/results";
+import type { SkillSummary } from "../../lib/discover";
+import { discoverSiblingSkills } from "../../lib/discover/summaries";
+import { GitHubClient } from "../../lib/github/client";
 import type { VFile, VirtualFS } from "../../lib/ingest/files";
+
+vi.mock("../../components/reader/analysis-navigation", () => ({
+  useAnalysisNavigation: () => ({ navigate: vi.fn(), preview: null }),
+}));
+
+const repository = { owner: "Example", repo: "Skills" };
+const commitSha = "a".repeat(40);
+const oldCommit = "b".repeat(40);
+const oldRoot = `/github/Example/Skills/tree/${oldCommit}`;
+const currentRoot = `/github/Example/Skills/tree/${commitSha}`;
+const skills: SkillSummary[] = [
+  { skillPath: "", treeSha: "c".repeat(40), name: "Root Skill", description: "Read reports.", fileCount: 2,
+    canonicalUrl: oldRoot, status: "done", degraded: false },
+  { skillPath: "basic", treeSha: "d".repeat(40), name: "Basic Skill", description: "", fileCount: 1,
+    canonicalUrl: oldRoot + "/basic", status: "done", degraded: true },
+  { skillPath: "running", treeSha: "e".repeat(40), name: "Running Skill", description: "", fileCount: 1,
+    canonicalUrl: null, status: "running" },
+  { skillPath: "new skill", treeSha: "f".repeat(40), name: "New Skill", description: "", fileCount: 1,
+    canonicalUrl: null, status: null },
+];
+const extraSkills = Array.from({ length: 3 }, (_, index) => ({
+  ...skills[3], skillPath: `extra/${index}`, name: `Extra Skill ${index}`,
+}));
 
 function node(id: string, type: Step["type"] = "step", subflowId: string | null = null): Step {
   return { id, type, subflowId, title: id, detail: "", citations: [], status: "verified", tool: null, riskRefs: [] };
@@ -76,24 +105,110 @@ describe("M3 reader", () => {
     expect(html).not.toContain("<em>");
   });
 
-  test("issues queued selection tokens for this repository, commit and path only", () => {
+  test("allows signing with a configured production key or the development key", () => {
     vi.stubEnv("DATABASE_URL", "file:./data/test.db");
     vi.stubEnv("SITE_URL", "http://localhost:3000");
-    vi.stubEnv("ANALYSIS_TOKEN_SECRET", "selection-hmac-test-key-with-32-characters");
     try {
-      const target = { owner: "Example", repo: "Skills", commitSha: "a".repeat(40) };
-      const tokens = new Map(issueSelectionTokens(target, [
-        { skillPath: "", status: "done" }, { skillPath: "work", status: null }, { skillPath: "attached", status: "running" },
-      ]));
-      expect([...tokens.keys()]).toEqual(["work", "attached"]);
-      const token = tokens.get("work")!;
-      expect(verifyAnalysisToken(token, { ...target, skillPath: "work" })).toBe(true);
-      expect(verifyAnalysisToken(token, { ...target, skillPath: "attached" })).toBe(false);
-      expect(verifyAnalysisToken(token, { ...target, commitSha: "b".repeat(40), skillPath: "work" })).toBe(false);
-      expect(verifyAnalysisToken(token, { ...target, repo: "Other", skillPath: "work" })).toBe(false);
+      vi.stubEnv("NODE_ENV", "production");
+      vi.stubEnv("ANALYSIS_TOKEN_SECRET", " ");
+      expect(canIssueAnalysisToken()).toBe(false);
+      vi.stubEnv("ANALYSIS_TOKEN_SECRET", "selection-hmac-test-key");
+      expect(canIssueAnalysisToken()).toBe(true);
+      vi.stubEnv("NODE_ENV", "development");
+      vi.stubEnv("ANALYSIS_TOKEN_SECRET", "");
+      expect(canIssueAnalysisToken()).toBe(true);
     } finally {
       vi.unstubAllEnvs();
     }
+  });
+
+  test("renders a searchable directory with individual links and no batch controls", () => {
+    const html = renderToStaticMarkup(createElement(SkillList, { items: skills, repository, commitSha, canAnalyze: true }));
+    expect(html).not.toMatch(/全部解析|Analyze all|<progress/);
+    expect(html).toContain('type="search"');
+    expect(html).toContain("Read reports.");
+    expect(html).toContain("仓库根目录");
+    expect(html).toContain("个文件");
+    expect(html).toContain("已解析");
+    expect(html).toContain("解析中");
+    expect(html).toContain("未解析");
+    expect(html).toContain(`href="${oldRoot}" class="reader-card skill-card">`);
+    expect(html).toContain(`href="${oldRoot}/basic" class="reader-card skill-card" rel="nofollow"`);
+    expect(html).toContain(`rel="nofollow" href="${currentRoot}/running"`);
+    expect(html).toContain(`rel="nofollow" href="${currentRoot}/new%20skill"`);
+  });
+
+  test("renders a native Skill switcher with current status, sibling links and search above six entries", () => {
+    const render = (items: SkillSummary[]) => renderToStaticMarkup(createElement(SkillSwitcher, {
+      items, repository, commitSha, currentSkillPath: "", canAnalyze: true,
+    }));
+    expect(render(skills.slice(0, 1))).toBe("");
+    const html = render(skills);
+    expect(html).toContain("<details");
+    expect(html).toContain("切换同仓库 Skill（共 4 个）");
+    expect(html).toContain('<span class="skill-switch-item" aria-current="page">');
+    expect(html).toContain("仓库根目录");
+    expect(html).toContain(">当前<");
+    expect(html).toContain(">已解析<");
+    expect(html).toContain(">解析中<");
+    expect(html).toContain(">未解析<");
+    expect(html).not.toContain(`href="${oldRoot}"`);
+    expect(html).toContain(`href="${oldRoot}/basic" rel="nofollow"`);
+    expect(html).toContain(`rel="nofollow" href="${currentRoot}/running"`);
+    expect(html).toContain(`rel="nofollow" href="${currentRoot}/new%20skill"`);
+    expect(html).toContain('href="/github/Example/Skills">查看仓库全部目录');
+    expect(render([...skills, ...extraSkills.slice(0, 2)])).not.toContain('type="search"');
+    const searchable = render([...skills, ...extraSkills]);
+    expect(searchable).toContain("切换同仓库 Skill（共 7 个）");
+    expect(searchable).toContain('type="search"');
+  });
+
+  test("discovers siblings at the result commit and matches stored status by path and tree SHA", async ({ onTestFinished }) => {
+    vi.stubEnv("DATABASE_URL", "file:./data/test.db");
+    vi.stubEnv("SITE_URL", "http://localhost:3000");
+    onTestFinished(() => { vi.unstubAllEnvs(); });
+    const source = { ...repository, canonicalCommitSha: commitSha };
+    const rows: ReturnType<typeof repositoryAnalyses> = skills.map((item) => ({
+      ...repository, id: item.name, skillName: item.name, purposeSummary: item.description,
+      skillPath: item.skillPath, treeSha: item.treeSha, status: item.status ?? "done",
+      degraded: item.degraded ?? false, canonicalCommitSha: item.status === "running" ? commitSha : oldCommit,
+    }));
+    const request = vi.fn(async (url: string | URL | Request) => String(url).includes("/git/trees/")
+      ? Response.json({ sha: skills[0].treeSha, truncated: false, tree: skills.flatMap(({ skillPath, treeSha }) => [
+        ...(skillPath ? [{ path: skillPath, sha: skillPath === "new skill" ? "1".repeat(40) : treeSha, type: "tree", mode: "040000" }] : []),
+        { path: skillPath ? `${skillPath}/SKILL.md` : "SKILL.md", sha: "2".repeat(40), type: "blob", mode: "100644" },
+      ]) })
+      : new Response("---\nname: Commit-local name\ndescription: Commit-local description\n---\n"));
+    const config = { GITHUB_API_BASE_URL: "https://siblings.github.test", GITHUB_RAW_BASE_URL: "https://raw.github.test",
+      GITHUB_CODELOAD_BASE_URL: "https://archive.github.test", GITHUB_TIMEOUT_MS: 100 };
+    const client = new GitHubClient(config, request);
+    expect(await discoverSiblingSkills(client, source, skills[0], false, rows)).toEqual([
+      expect.objectContaining({ skillPath: "", status: "done", degraded: false, canonicalUrl: oldRoot }),
+      expect.objectContaining({ skillPath: "basic", status: "done", degraded: true, canonicalUrl: oldRoot + "/basic" }),
+      expect.objectContaining({ skillPath: "new skill", status: null, canonicalUrl: null, name: "Commit-local name" }),
+      expect.objectContaining({ skillPath: "running", status: "running", canonicalUrl: null }),
+    ]);
+    expect(request.mock.calls.map(([url]) => String(url))).toEqual([
+      `https://siblings.github.test/repos/Example/Skills/git/trees/${commitSha}?recursive=1`,
+      `https://raw.github.test/Example/Skills/${commitSha}/new%20skill/SKILL.md`,
+      `https://raw.github.test/Example/Skills/${commitSha}/running/SKILL.md`,
+    ]);
+    await discoverSiblingSkills(client, source, skills[0], false, rows);
+    expect(request).toHaveBeenCalledTimes(3);
+
+    const failing = vi.fn(async () => new Response("", { status: 429 }));
+    const offline = new GitHubClient({ ...config, GITHUB_API_BASE_URL: "https://offline.github.test" }, failing);
+    const duplicate = { ...rows[1], canonicalCommitSha: "0".repeat(40) };
+    const fallbackRows = [...rows.slice(1, 3), duplicate];
+    const known = await discoverSiblingSkills(offline, source, skills[0], true, fallbackRows);
+    expect(failing).not.toHaveBeenCalled();
+    expect(known).toEqual([
+      expect.objectContaining({ skillPath: "running", status: "running" }),
+      expect.objectContaining({ skillPath: "basic", status: "done", degraded: true, canonicalUrl: oldRoot + "/basic" }),
+      skills[0],
+    ]);
+    expect(await discoverSiblingSkills(offline, source, skills[0], false, fallbackRows)).toEqual(known);
+    expect(failing).toHaveBeenCalledOnce();
   });
 
   test("renders plain-language flow without click buttons, falls back for legacy results, and shows chapter outline when degraded", () => {

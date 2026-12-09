@@ -34,7 +34,8 @@ export async function reanalyzeRow(row: Row, db: DatabaseConnection, options: En
     const directory = discoverDirectories(tree).find((directory) =>
       directory.skillPath === target.skillPath && directory.treeSha === row.treeSha);
     if (!directory) throw new Error("无法取得此解析对应版本的 Skill 原文");
-    files = await ingestSkill(client, target, target.commitSha, target.skillPath, directory.files, directory.nestedPaths, options, signal);
+    files = await ingestSkill(client, target, target.commitSha, target.skillPath, directory.files, directory.nestedPaths,
+      options, signal, undefined, row.id);
     entry = directory.entry.path.split("/").at(-1)!;
   }
   const source = { owner: row.owner, repo: row.repo, skillPath: row.skillPath,

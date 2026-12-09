@@ -11,9 +11,10 @@ import { fileCategories } from "@/components/reader/file-tree";
 import { Icon } from "@/components/reader/icon";
 import { ResultWorkspace } from "@/components/reader/result";
 import { githubSource, GitHubLink, ReaderShell } from "@/components/reader/shell";
-import { isCrawler, issueAnalysisToken, issueSelectionTokens } from "@/lib/analysis/token";
+import { SkillSwitcher } from "@/components/reader/skill-switcher";
+import { canIssueAnalysisToken, isCrawler, issueAnalysisToken } from "@/lib/analysis/token";
 import { hasOtherCommit, repositoryAnalyses } from "@/lib/db/results";
-import { summarizeSkills } from "@/lib/discover/summaries";
+import { discoverSiblingSkills, summarizeSkills } from "@/lib/discover/summaries";
 import { GitHubClient } from "@/lib/github/client";
 import { treeUrl, type TreeParams } from "@/lib/routing/paths";
 import type { MirrorTarget } from "@/lib/routing/resolution";
@@ -64,7 +65,7 @@ export default async function TreePage(props: Props) {
     return <ResolvedSkillList listing={{
       kind: "selection", repository: input, commitSha: input.commitSha, skillPath: input.skillPath,
       canonicalUrl: treeUrl(input.owner, input.repo, input.commitSha, input.skillPath),
-      items, tokens: crawler ? [] : issueSelectionTokens(input, items),
+      items, canAnalyze: !crawler && canIssueAnalysisToken(),
     }} />;
   }
   if (entry.kind === "pending") {
@@ -78,21 +79,22 @@ export default async function TreePage(props: Props) {
   const name = skillDisplayName(result);
   const target = { owner: source.owner, repo: source.repo, commitSha: source.canonicalCommitSha, skillPath: source.skillPath };
   const unchanged = hasOtherCommit(result.analysisId, source.canonicalCommitSha);
-  const repository = repositoryAnalyses(source).filter((row) => row.status === "done");
-  const versions = repository.filter((row) => row.skillPath === source.skillPath);
+  const repository = { owner: source.owner, repo: source.repo };
+  const rows = repositoryAnalyses(repository);
+  const switcherItems = await discoverSiblingSkills(new GitHubClient(), source, {
+    skillPath: source.skillPath, treeSha: source.treeSha, name, description: cleanText(graph.overview.purpose.text, 150),
+    canonicalUrl: result.canonicalUrl, status: "done", degraded: entry.row.degraded, fileCount: graph.files.length,
+  }, crawler, rows);
+  const results = rows.filter((row) => row.status === "done");
+  const versions = results.filter((row) => row.skillPath === source.skillPath);
   const latest = versions[0];
   const newer = latest?.id !== result.analysisId ? latest : undefined;
   const siblingPaths = new Set([source.skillPath]);
-  const siblings = repository.filter((row) => {
-    if (siblingPaths.has(row.skillPath)) return false;
+  const siblings = results.filter((row) => {
+    if (row.degraded || siblingPaths.has(row.skillPath)) return false;
     siblingPaths.add(row.skillPath);
     return true;
   });
-  const siblingLinks = siblings.map((row) => <li key={row.id}>
-    <a href={treeUrl(row.owner, row.repo, row.canonicalCommitSha, row.skillPath)}
-      rel={row.degraded ? "nofollow" : undefined}>{cleanText(row.skillName, 64) || "Agent Skill"}</a>
-    <small className="mono"> {row.skillPath || "仓库根目录"}</small>
-  </li>);
   return <ReaderShell repository={source} name={name} title={<section className="reader-card title-card">
     <div className="title-row">
       <div className="title-origin">
@@ -110,7 +112,8 @@ export default async function TreePage(props: Props) {
     {meta.degraded && !crawler && <div className="title-retry">
       <AnalysisAction target={target} token={issueAnalysisToken(target)} />
     </div>}
-    {siblings.length > 0 && <details className="skill-switch"><summary>切换同仓库 Skill</summary><ul>{siblingLinks}</ul></details>}
+    {switcherItems.length > 1 && <SkillSwitcher key={result.analysisId} items={switcherItems} repository={repository}
+      commitSha={source.canonicalCommitSha} currentSkillPath={source.skillPath} canAnalyze={!crawler && canIssueAnalysisToken()} />}
     {meta.degraded && <p className="title-note"><Icon name="info" />基础结构视图（未启用 AI 解析）</p>}
     {graph.warnings.some(({ code }) => code === "LLM_TIMEOUT" || code === "LLM_EXTRACTION_FAILED") &&
       <p className="title-note"><Icon name="warning" />AI 解析失败，已为你展示基础结构</p>}
@@ -133,7 +136,12 @@ export default async function TreePage(props: Props) {
       </li>)}</ul>
     </section>}
     {siblings.length > 0 && <section className="reader-card padded result-metadata">
-      <h2>同仓库的其它 skill</h2><ul>{siblingLinks}</ul>
+      <h2>同仓库的其它 skill</h2><ul>{siblings.map((row) => <li key={row.id}>
+        <a href={treeUrl(row.owner, row.repo, row.canonicalCommitSha, row.skillPath)}>
+          {cleanText(row.skillName, 64) || "Agent Skill"}
+        </a>
+        <small className="mono"> {row.skillPath || "仓库根目录"}</small>
+      </li>)}</ul>
     </section>}
     <footer className="muted">
       <p>{meta.degraded ? "基础结构视图" : "由 AI 根据原文生成，点击任意内容可核对原文依据"}</p>

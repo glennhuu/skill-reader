@@ -5,6 +5,10 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
+export function splitLines(content: string) {
+  return content.split(/\r\n|\r|\n/);
+}
+
 export function cleanText(value: string, limit: number) {
   const clean = value.slice(0, 4096).normalize("NFKC")
     .replace(/[\p{Cc}\p{Cf}]/gu, " ")

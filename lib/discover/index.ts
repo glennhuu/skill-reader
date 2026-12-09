@@ -5,6 +5,9 @@ import { readSkillEntry } from "../ingest/files";
 import { directoryTreeSha, type RepositoryTree, type TreeEntry } from "../ingest/tree";
 import type { Repository } from "../routing/input";
 import { directoryOf } from "../routing/paths";
+import { splitLines } from "../utils";
+
+export { splitLines } from "../utils";
 
 export type SkillDirectory = { skillPath: string; treeSha: string; entry: TreeEntry; files: TreeEntry[]; nestedPaths: string[] };
 export type Frontmatter = ReturnType<typeof parseFrontmatter>;
@@ -16,6 +19,7 @@ export type SkillSummary = {
   fileCount: number;
   canonicalUrl: string | null;
   status: "done" | "running" | null;
+  degraded?: boolean;
 };
 
 export function discoverDirectories(tree: RepositoryTree) {
@@ -43,10 +47,6 @@ export function discoverDirectories(tree: RepositoryTree) {
     if (entry.type === "blob") closest(directoryOf(entry.path))?.files.push(entry);
   }
   return [...skills.values()].sort((a, b) => a.skillPath < b.skillPath ? -1 : a.skillPath > b.skillPath ? 1 : 0);
-}
-
-export function splitLines(content: string) {
-  return content.split(/\r\n|\r|\n/);
 }
 
 export function parseFrontmatter(content: string, fallback: string) {

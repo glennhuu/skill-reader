@@ -127,6 +127,23 @@ test("blocks crawlers, seeds a reusable result, and verifies public entry points
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "index, follow");
   await expect(page.locator('script[type="application/ld+json"]')).toHaveCount(0);
   await expect(page.locator(`a[href="${pending}"]`)).toHaveAttribute("rel", "nofollow");
+  await expect(page.locator(`a[href="${hidden}"]`)).toHaveAttribute("rel", "nofollow");
+
+  const crawler = await browser.newContext({ baseURL: site, userAgent: "Googlebot/2.1", javaScriptEnabled: false });
+  try {
+    const tab = await crawler.newPage();
+    await tab.goto(skill);
+    const switcher = tab.locator(".skill-switch");
+    await expect(switcher.locator("summary")).toHaveText("切换同仓库 Skill（共 3 个）");
+    await switcher.locator("summary").click();
+    await expect(switcher.getByRole("link", { name: /Degraded.*已解析/ })).toHaveAttribute("rel", "nofollow");
+    await expect(switcher.locator(`a[href="${pending}"]`)).toHaveCount(0);
+    const bottom = tab.locator("section.result-metadata").filter({ has: tab.getByRole("heading", { name: "同仓库的其它 skill" }) });
+    await expect(bottom.getByRole("link")).toHaveCount(1);
+    await expect(bottom.getByRole("link", { name: "Unfeatured" })).toHaveAttribute("href", unfeatured);
+  } finally {
+    await crawler.close();
+  }
 
   const result = await page.goto(skill);
   expect(result?.status()).toBe(200);
@@ -138,6 +155,9 @@ test("blocks crawlers, seeds a reusable result, and verifies public entry points
   await expect(page.getByRole("region", { name: "Skill 概览" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "执行流程（AI 总结）" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "文件结构" })).toBeVisible();
+  const switcher = page.locator(".skill-switch");
+  await switcher.locator("summary").click();
+  await expect(switcher.getByRole("link", { name: /Text Reader.*未解析/ })).toHaveAttribute("rel", "nofollow");
   const html = await result!.text();
   expect(html).not.toContain("ORIGINAL_FILE_API_ONLY_LINE");
   expect(html).not.toContain("M4_SEO_FIXTURE");

@@ -7,10 +7,10 @@ import remarkParse from "remark-parse";
 import { unified } from "unified";
 import type { z } from "zod";
 
-import { splitLines } from "../discover";
 import type { VFile, VirtualFS } from "../ingest/files";
 import { safePath } from "../routing/paths";
 import type { ResolvedCitation, SkillGraph } from "../schema/analysis";
+import { splitLines } from "../utils";
 
 type Graph = z.infer<typeof SkillGraph>;
 type Category = Graph["files"][number]["category"];
@@ -40,7 +40,9 @@ type Markdown = {
 };
 
 const markdown = unified().use(remarkParse).use(remarkFrontmatter, ["yaml"]).use(remarkGfm);
-const scripts = new Set(".py .pyw .sh .bash .zsh .fish .js .jsx .mjs .cjs .ts .tsx .mts .cts .rb .ps1 .pl .php .lua .bat .cmd .go .rs .java .kt .swift .r .cs .c .cc .cpp".split(" "));
+export const scriptExtensions = new Set(".py .pyw .sh .bash .zsh .fish .js .jsx .mjs .cjs .ts .tsx .mts .cts .rb .ps1 .pl .php .lua .bat .cmd .go .rs .java .kt .swift .r .cs .c .cc .cpp".split(" "));
+export const docExtensions = new Set([".md", ".mdx", ".txt", ".rst", ".adoc"]);
+export const REFERENCE_DEPTH_LIMIT = 3;
 const assets = new Set(".svg .png .jpg .jpeg .gif .avif .webp .ico .bmp .tiff .pdf .docx .xlsx .pptx .zip .woff .woff2 .ttf .otf .html .css .csv .tsv .j2 .jinja .mustache .hbs .tmpl".split(" "));
 
 export function classifyFile(file: VFile, entryPath: string): Category {
@@ -48,8 +50,8 @@ export function classifyFile(file: VFile, entryPath: string): Category {
   const ext = extname(file.path).toLowerCase();
   if (assets.has(ext)) return "asset";
   if (file.kind === "binary") return "binary";
-  if (scripts.has(ext) || file.content?.startsWith("#!")) return "script";
-  if ([".md", ".mdx", ".txt", ".rst", ".adoc"].includes(ext)) return "doc";
+  if (scriptExtensions.has(ext) || file.content?.startsWith("#!")) return "script";
+  if (docExtensions.has(ext)) return "doc";
   if ([".json", ".jsonc", ".yaml", ".yml", ".toml", ".ini", ".cfg", ".conf"].includes(ext)) return "config";
   return "asset";
 }
@@ -190,7 +192,7 @@ function resolveReference(files: Map<string, VFile>, from: string, raw: string) 
   }
 }
 
-function collectMarkdown(file: VFile, fs: VirtualFS): Markdown {
+export function collectMarkdown(file: VFile, fs: VirtualFS): Markdown {
   const content = file.content ?? "";
   const lines = splitLines(content);
   const root: MarkdownNode = markdown.parse(content);
@@ -300,7 +302,7 @@ export function structureSkill(fs: VirtualFS, entry: string) {
   const adjacency = new Map<string, string[]>();
   for (const from of queue) {
     const depth = depths.get(from)!;
-    if (depth >= 3) continue;
+    if (depth >= REFERENCE_DEPTH_LIMIT) continue;
     for (const ref of documents.get(from)?.references ?? []) {
       referenceGraph.push(ref);
       if (!depths.has(ref.to)) {

@@ -97,7 +97,7 @@ export function buildDegradedResult(
         inputs: [], outputs: [], dependencies, tools },
       plainFlow: null,
       risks, main, subflows, files: structure.files, referenceGraph: structure.referenceGraph, frontmatter: frontmatter.fields,
-      warnings: [...frontmatter.warnings, ...structure.cycles.map((path) => ({
+      warnings: [...frontmatter.warnings, ...(fs.warnings ?? []), ...structure.cycles.map((path) => ({
         code: "REFERENCE_CYCLE", message: `检测到循环引用：${path}`,
       }))],
     },

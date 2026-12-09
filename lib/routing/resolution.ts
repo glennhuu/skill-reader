@@ -15,7 +15,7 @@ export type ReadySkill = {
 
 export type SkillListing = {
   kind: "repo" | "selection"; canonicalUrl: string; repository: Repository;
-  commitSha?: string; skillPath?: string; items: SkillSummary[]; tokens: [string, string][];
+  commitSha?: string; skillPath?: string; items: SkillSummary[]; canAnalyze: boolean;
   discoveryError?: string;
 };
 

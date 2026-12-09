@@ -5,7 +5,7 @@ import { cache } from "react";
 
 import { AnalyzingPage, ResolvedSkillList } from "@/components/reader/analyzing-page";
 import { analyzingTitle } from "@/components/reader/analyzing-frame";
-import { isCrawler, issueSelectionTokens } from "@/lib/analysis/token";
+import { canIssueAnalysisToken, isCrawler } from "@/lib/analysis/token";
 import { knownRepository, repositoryAnalyses } from "@/lib/db/results";
 import { discoverDirectories } from "@/lib/discover";
 import { mergeDiscoveredSkills, storedSkills, summarizeSkills } from "@/lib/discover/summaries";
@@ -62,7 +62,7 @@ export default async function RepoPage({ params }: Props) {
   const listing: SkillListing = {
     kind: "repo", repository: canonical, canonicalUrl: repoUrl(canonical.owner, canonical.repo),
     items, commitSha, discoveryError,
-    tokens: !crawler && commitSha ? issueSelectionTokens({ ...canonical, commitSha }, items) : [],
+    canAnalyze: !crawler && Boolean(commitSha) && canIssueAnalysisToken(),
   };
   return crawler ? <ResolvedSkillList listing={listing} /> : <AnalyzingPage initial={initial} preset={listing} />;
 }

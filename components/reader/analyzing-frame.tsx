@@ -58,12 +58,13 @@ export function AnalysisFrame({ target, name, description, language = "zh-CN", c
 }
 
 export function SkillBlueprint({ active = true }: { active?: boolean }) {
-  const edges = "M127 47h44 M251 47h20q12 0 12 12v59q0 12 12 12h12 M351 130h43 M327 106V78q0-13 13-13h101";
+  const edges = "M127 47h44 M251 47h20q12 0 12 12v59q0 12 12 12h8 M351 130h43 M327 105V78q0-13 13-13h97";
+  const arrows = "M166 43l5 4-5 4 M298 126l5 4-5 4 M389 126l5 4-5 4 M432 61l5 4-5 4";
   return <div className="skill-blueprint" data-active={active} aria-hidden="true">
     <svg viewBox="0 0 520 184" fill="none">
       <path className="blueprint-edge" d={edges} />
       <path className="blueprint-signal" d={edges} />
-      <path d="m166 43 5 4-5 4m136 75 5 4-5 4m87-4 5 4-5 4m42-65 5 4-5 4" className="blueprint-edge" />
+      <path className="blueprint-arrow" d={arrows} />
       <circle cx="441" cy="65" r="4" className="blueprint-endpoint" />
       <rect x="45" y="30" width="82" height="34" rx="17" className="blueprint-start" />
       <rect x="171" y="27" width="80" height="40" rx="9" className="blueprint-step" />

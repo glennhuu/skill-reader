@@ -13,6 +13,10 @@ function key() {
   return null;
 }
 
+export function canIssueAnalysisToken(): boolean {
+  return key() !== null;
+}
+
 function signature(secret: string, target: AnalysisTarget, expiry: number) {
   const { owner, repo, commitSha, skillPath } = target;
   return createHmac("sha256", secret).update(JSON.stringify([treeUrl(owner, repo, commitSha, skillPath), expiry])).digest("hex");
@@ -66,11 +70,4 @@ export function diagnoseAnalysisTrigger(request: Request): { ok: true } | { ok: 
 
 export function canTriggerAnalysis(request: Request) {
   return diagnoseAnalysisTrigger(request).ok;
-}
-
-export function issueSelectionTokens(target: Omit<AnalysisTarget, "skillPath">, items: { skillPath: string; status: string | null }[]) {
-  return items.flatMap(({ skillPath, status }): Array<[string, string]> => {
-    const token = status !== "done" ? issueAnalysisToken({ ...target, skillPath }) : null;
-    return token ? [[skillPath, token]] : [];
-  });
 }

@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import type { AnalysisTarget } from "@/lib/analysis/service";
-import { diagnoseAnalysisTrigger, issueSelectionTokens } from "@/lib/analysis/token";
+import { canIssueAnalysisToken, diagnoseAnalysisTrigger } from "@/lib/analysis/token";
 import { findAlias, repositoryAnalyses } from "@/lib/db/results";
 import { discoverDirectories, type SkillSummary } from "@/lib/discover";
 import { mergeDiscoveredSkills, storedSkills, summarizeSkills } from "@/lib/discover/summaries";
@@ -34,7 +34,7 @@ function listing(kind: "repo" | "selection", input: AnalysisTarget, items: Skill
   const { owner, repo, commitSha, skillPath } = input;
   return {
     kind, canonicalUrl: kind === "repo" ? repoUrl(owner, repo) : treeUrl(owner, repo, commitSha, skillPath),
-    repository: { owner, repo }, commitSha, skillPath, items, tokens: issueSelectionTokens(input, items),
+    repository: { owner, repo }, commitSha, skillPath, items, canAnalyze: canIssueAnalysisToken(),
   };
 }
 

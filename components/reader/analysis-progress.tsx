@@ -35,27 +35,6 @@ export function describeCurrentStage(progress: StageState): string {
   return "正在连接并校验仓库…";
 }
 
-export function compactStageLabel(progress: StageState): string {
-  for (let index = progressStages.length - 1; index >= 0; index--) {
-    const [key] = progressStages[index];
-    const item = progress[key];
-    if (item?.status !== "running") continue;
-    if (key === "repository" || key === "discover") return "读取目录";
-    if (key === "ingest") return item.progress ? `拉取代码 ${item.progress.done}/${item.progress.total}` : "拉取代码中";
-    if (key === "structure") return "结构解析";
-    if (key === "llm") return item.progress ? `AI 分析 ${item.progress.done}/${item.progress.total}` : "AI 分析中";
-    if (key === "validate") return "校验依据";
-    if (key === "graph") return "生成流程图";
-  }
-  const latest = progressStages.findLastIndex(([key]) => progress[key]);
-  if (latest >= 0) {
-    const next = progressStages[latest + 1];
-    if (next) return next[1];
-  }
-  if (progress.queued) return "排队中";
-  return "解析中";
-}
-
 export function AnalysisProgress({ progress, partial, degraded, commit, skill, elapsed }: {
   progress: StageState; partial: PartialAnalysis | null; degraded: boolean; commit: string; skill: string; elapsed?: number;
 }) {

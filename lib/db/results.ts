@@ -4,7 +4,7 @@ import { and, desc, eq, inArray, notInArray, sql } from "drizzle-orm";
 
 import { progressBus } from "../analysis/progress";
 import { parseStorageEnv } from "../env";
-import type { VirtualFS } from "../ingest/files";
+import type { VFile, VirtualFS } from "../ingest/files";
 import type { Repository } from "../routing/input";
 import { treeUrl } from "../routing/paths";
 import type { AnalysisError, AnalysisResult } from "../schema/analysis";
@@ -74,6 +74,12 @@ export function featuredResults(limit: number, db = getDatabase()) {
 export function getAnalysisFile(id: string, path: string, db = getDatabase()) {
   return db.select().from(analysisFiles)
     .where(and(eq(analysisFiles.analysisId, id), eq(analysisFiles.path, path))).get();
+}
+
+export function updateAnalysisFile(analysisId: string, file: VFile, db = getDatabase()) {
+  const { path, size, sha256, kind, content, truncated } = file;
+  db.update(analysisFiles).set({ size, sha256, kind, content: content ?? null, truncated })
+    .where(and(eq(analysisFiles.analysisId, analysisId), eq(analysisFiles.path, path))).run();
 }
 
 export function loadSavedFiles(id: string, db = getDatabase()): VirtualFS | undefined {

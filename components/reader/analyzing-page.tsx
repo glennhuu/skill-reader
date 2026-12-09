@@ -37,7 +37,7 @@ const message = {
 const unchanged = () => () => {};
 
 export function ResolvedSkillList({ listing, language = "zh-CN" }: { listing: SkillListing; language?: ContentLanguage }) {
-  const { repository, commitSha, items, tokens, discoveryError, skillPath } = listing;
+  const { repository, commitSha, items, canAnalyze, discoveryError, skillPath } = listing;
   const repo = listing.kind === "repo";
   const en = language === "en";
   return <ReaderShell repository={repository} language={language} title={<section className="reader-card title-card">
@@ -46,7 +46,7 @@ export function ResolvedSkillList({ listing, language = "zh-CN" }: { listing: Sk
       `${skillPath || message[language].root} · ${items.length} ${en ? "Skills" : "个 Skill"}`}</p>
   </section>}>
     {discoveryError && <p role="status" className="reader-card padded muted">{discoveryError}</p>}
-    {(!discoveryError || items.length > 0) && <SkillList {...{ items, repository, commitSha, tokens, language }} />}
+    {(!discoveryError || items.length > 0) && <SkillList {...{ items, repository, commitSha, canAnalyze, language }} />}
   </ReaderShell>;
 }
 

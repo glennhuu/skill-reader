@@ -184,6 +184,44 @@ a.skill-card:hover { border-color: var(--light-primary); }
 .badge-done { background: var(--light-secondary-container); color: var(--light-primary-container); }
 .badge-running { background: #e6f5f4; color: var(--light-primary-container); }
 .badge-error { background: var(--light-error-container); color: var(--light-on-error-container); }
+.badge-current { background: var(--light-primary-container); color: white; }
+
+.skill-switch { position: relative; }
+.skill-switch-trigger {
+  display: inline-flex; align-items: center; gap: var(--gutter-sm); list-style: none;
+  padding: 6px 12px; border: 1px solid var(--neutral-border); border-radius: var(--radius-pill);
+  color: var(--light-primary-container); font-size: 14px; font-weight: 600;
+}
+.skill-switch-trigger::-webkit-details-marker { display: none; }
+.skill-switch-trigger:hover, .skill-switch[open] .skill-switch-trigger {
+  border-color: var(--light-primary); background: var(--light-surface-low);
+}
+.skill-switch[open] .skill-switch-caret { transform: rotate(180deg); }
+.skill-switch-panel {
+  position: absolute; z-index: 11; inset-block-start: calc(100% + var(--gutter-sm)); inset-inline-start: 0;
+  width: min(100%, 420px); padding: var(--gutter-sm); background: white; border: 1px solid var(--neutral-border);
+  border-radius: var(--radius); box-shadow: var(--pill-elevation);
+}
+.skill-switch:not([open]) .skill-switch-panel { display: none; }
+.skill-switch-search { margin: 0 2px var(--gutter-sm); padding: 8px 12px; font-size: 14px; }
+.skill-switch-search input { min-width: 0; }
+.skill-switch-items {
+  display: grid; gap: 2px; max-height: min(320px, 44dvh); overflow-y: auto; padding: var(--gutter-xs);
+  overscroll-behavior: contain;
+}
+.skill-switch-item {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--gutter-sm);
+  padding: 7px 10px; border-radius: var(--radius); font-size: 14px;
+}
+a.skill-switch-item:hover, .skill-switch-item[aria-current="page"] { background: var(--light-surface-low); }
+.skill-switch-item[aria-current="page"] { color: var(--light-primary-container); }
+.skill-switch-label { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.skill-switch-label small { color: var(--light-on-surface-variant); }
+.skill-switch-item .badge { flex: none; white-space: nowrap; }
+.skill-switch-empty { padding: var(--gutter-sm); font-size: 14px; }
+.skill-switch-footer { margin-top: var(--gutter-xs); padding: var(--gutter-sm) 10px 2px; border-top: 1px solid var(--neutral-border); }
+.skill-switch-footer a { color: var(--light-primary-container); font-size: 14px; font-weight: 600; }
+.skill-switch-footer a:hover { text-decoration: underline; text-underline-offset: 2px; }
 
 .overview { padding: var(--gutter-lg); display: flex; flex-direction: column; gap: var(--gutter-md); }
 .overview-bar, .workspace-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--gutter-md); }
@@ -360,10 +398,8 @@ a.skill-card:hover { border-color: var(--light-primary); }
 .syntax-literal { color: #974a1b; }
 .syntax-markup { color: #1e638b; }
 .result-metadata ul { display: grid; gap: 6px; margin-block-start: 8px; }
-.result-metadata a, .skill-switch a { color: var(--light-primary-container); text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
+.result-metadata a { color: var(--light-primary-container); text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
 .result-metadata small { color: var(--light-on-surface-variant); }
-.skill-switch summary { cursor: pointer; }
-.skill-switch ul { margin-block-start: 6px; display: grid; gap: 6px; }
 .progress-banner {
   display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px;
   padding: 8px 12px; border-radius: var(--radius); background: #e6f5f4;
@@ -388,7 +424,6 @@ a.skill-card:hover { border-color: var(--light-primary); }
 .partial-content .file-tree { border-radius: var(--radius); }
 .partial-content .flow-placeholder { min-height: 200px; background: var(--neutral-subpanel); border-radius: var(--radius); }
 .partial-content pre { max-width: 100%; max-height: 245px; overflow: auto; padding: 10px; background: var(--neutral-subpanel); font-size: 13px; }
-.batch-toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
 @media (min-width: 1024px) {
   .result-workspace { grid-template-columns: minmax(0, var(--reader-split)) 12px minmax(0, var(--reader-other)); gap: 0; }
   .result-workspace > .flow-panel, .result-workspace > .evidence-panel { grid-column: auto; }
@@ -446,7 +481,7 @@ a.skill-card:hover { border-color: var(--light-primary); }
   background: radial-gradient(circle, #9cbfc77a 1px, transparent 1.3px) 0 0 / 16px 16px, var(--blueprint-base);
 }
 .skill-blueprint svg { display: block; width: 100%; max-height: 208px; overflow: visible; }
-.blueprint-edge, .blueprint-signal { stroke: #6c969d; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.blueprint-edge, .blueprint-arrow, .blueprint-signal { stroke: #6c969d; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .blueprint-edge { stroke-dasharray: 4 4; }
 .blueprint-signal { opacity: 0; stroke: #02807e; stroke-width: 2.5; stroke-dasharray: 12 38; }
 .skill-blueprint[data-active="true"] .blueprint-signal { opacity: .9; animation: blueprint-flow 1.3s linear infinite; }
@@ -507,5 +542,5 @@ body:has(> .analysis-navigation-preview) { overflow: hidden; }
     background: #e4eeee; color: #4d6261; opacity: 1; cursor: not-allowed; pointer-events: none;
   }
   .home-noscript { color: var(--light-on-surface-variant); font-size: 14px; text-align: center; }
-  .analysis-screen .analysis-pipeline, .batch-toolbar { display: none; }
+  .analysis-screen .analysis-pipeline, .skill-switch-search { display: none; }
 }

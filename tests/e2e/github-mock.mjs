@@ -34,7 +34,9 @@ const seoText = new Map([...text].map(([path, value]) => [path,
     ? value + "\n\nM4_SEO_FIXTURE\nVisit [an external site](https://spam.example/offer)." : value,
 ]));
 for (let index = 1; index <= 11; index++) {
-  milestoneText.set(`Batch/Skill${index}/SKILL.md`, `---\nname: Batch Skill ${index}\ndescription: Batch queue fixture.\n---\n# Read notes`);
+  const degraded = index === 2 ? "\nM3_DEGRADED_FIXTURE" : "";
+  milestoneText.set(`Examples/Skill${index}/SKILL.md`,
+    `---\nname: Example Skill ${index}\ndescription: Review example notes ${index}.\n---\n# Read notes\nM3_READER_FIXTURE${degraded}`);
 }
 
 const server = createServer(async (request, response) => {
@@ -54,8 +56,10 @@ const server = createServer(async (request, response) => {
     const chunks = [];
     for await (const chunk of request) chunks.push(chunk);
     const payload = JSON.parse(Buffer.concat(chunks));
-    const milestone = payload.messages.at(-1).content.includes("M3_READER_FIXTURE");
-    const seo = payload.messages.at(-1).content.includes("M4_SEO_FIXTURE");
+    const prompt = payload.messages.at(-1).content;
+    const milestone = prompt.includes("M3_READER_FIXTURE");
+    const seo = prompt.includes("M4_SEO_FIXTURE");
+    if (prompt.includes("M3_DEGRADED_FIXTURE")) return json({ error: { message: "Fixture extraction failed" } }, 400);
     if (seo) m4Calls++;
     else if (!milestone) llmCalls++;
     setTimeout(() => json(replyLLM(payload, milestone || seo)), milestone ? 1200 : 450);
@@ -83,8 +87,8 @@ const server = createServer(async (request, response) => {
         directory("Skills/PDF Pack/references", "3"), directory("Skills/PDF Pack/scripts", "4"),
         directory("Skills/PDF Pack/Nested", "5"), directory("Skills/Text", "6"), directory("Empty", "7"),
         directory("Empty/Sub", "9"), directory("Empty/Other", "0"),
-        ...(milestone ? [directory("Batch", "a"), ...Array.from({ length: 11 }, (_, index) =>
-          directory(`Batch/Skill${index + 1}`, index.toString(16)))] : []),
+        ...(milestone ? [directory("Examples", "a"), ...Array.from({ length: 11 }, (_, index) =>
+          directory(`Examples/Skill${index + 1}`, index === 0 && extra[2] === changed ? "f" : index.toString(16)))] : []),
         ...[...(seo ? seoText : milestone ? milestoneText : text)].map(([path, value]) => blob(path, value)),
       ] });
     }

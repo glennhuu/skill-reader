@@ -126,33 +126,26 @@ export async function analyze(input: AnalysisTarget, retry: boolean, client = ne
           data: { stage: "discover", status: "done", message: `已定位 ${target.skillPath || "仓库根目录"}（共 ${discovered.files.length} 个文件）` },
         });
         currentStage = "ingest";
-        const fileTotal = discovered.files.length;
-        progressBus.emit(id, {
-          event: "stage",
-          data: {
-            stage: "ingest",
-            status: "running",
-            progress: { done: 0, total: fileTotal },
-            message: fileTotal <= 15 ? `正在拉取代码文件（0/${fileTotal}）` : `正在下载仓库归档并提取 ${fileTotal} 个文件…`,
-          },
-        });
+        let ingestProgress = { done: 0, total: 0 };
         fs = await ingestSkill(client, repo, target.commitSha, target.skillPath, discovered.files, discovered.nestedPaths, options, signal,
-          ({ done, total, file, mode }) => {
+          ({ done, total, file }) => {
+            ingestProgress = { done, total };
             progressBus.emit(id, {
               event: "stage",
               data: {
                 stage: "ingest",
                 status: "running",
-                progress: { done, total },
-                message: mode === "archive"
-                  ? `正在解压代码文件（${done}/${total}${file ? ` · ${file}` : ""}）`
-                  : `正在拉取代码文件（${done}/${total}${file ? ` · ${file}` : ""}）`,
+                progress: ingestProgress,
+                message: total === 0 ? "正在复用入口缓存…" : `正在拉取代码文件（${done}/${total}${file ? ` · ${file}` : ""}）`,
               },
             });
-          });
+          }, id);
         progressBus.emit(id, {
           event: "stage",
-          data: { stage: "ingest", status: "done", progress: { done: fs.files.size, total: fs.files.size }, message: `已拉取 ${fs.files.size} 个代码文件` },
+          data: {
+            stage: "ingest", status: "done", progress: ingestProgress,
+            message: ingestProgress.total === 0 ? "已复用入口缓存" : `已处理 ${ingestProgress.total} 个待拉取文件`,
+          },
         });
         entry = discovered.entry.path.split("/").at(-1)!;
       } else {
@@ -162,7 +155,7 @@ export async function analyze(input: AnalysisTarget, retry: boolean, client = ne
         });
         progressBus.emit(id, {
           event: "stage",
-          data: { stage: "ingest", status: "done", progress: { done: fs.files.size, total: fs.files.size }, message: `已复用缓存源码（${fs.files.size} 个文件）` },
+          data: { stage: "ingest", status: "done", message: `已复用缓存的文件信息（${fs.files.size} 个文件）` },
         });
       }
       signal.throwIfAborted();
