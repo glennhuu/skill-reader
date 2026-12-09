@@ -2,8 +2,8 @@ export const homeCopy = {
   zh: {
     title: "Skill Reader - 一键看懂 Agent Skill：可视化执行流程、输入输出与风险",
     description: "粘贴公开 GitHub 链接，解析 Claude Code、Codex 或 Gemini CLI 的 Agent Skill。查看用途、触发条件、输入输出、执行流程与分支，并核对 SKILL.md 原文和风险提示。免费在线使用。",
-    tagline: "看懂一个 Agent Skill，只需要一个链接",
-    try: "试试", safety: "我们只读取并分析文本，不会执行 skill 中的任何脚本",
+    tagline: "Agent Skill Analyzer",
+    try: "试试",
     featuresTitle: "它能做什么",
     features: [
       ["输入输出", "看清需要准备的文件、数据和权限，以及执行后会得到什么。", "两张卡片表示输入和输出，中间的箭头表示转换"],
@@ -19,7 +19,7 @@ export const homeCopy = {
     title: "Skill Reader - Understand Any Agent Skill: Visual Flow, Inputs, Outputs & Risks",
     description: "Paste a GitHub URL to see an Agent Skill’s purpose, inputs, outputs, workflow and risks, with evidence from SKILL.md.",
     tagline: "Understand any Agent Skill from a single link.",
-    try: "Try an example", safety: "We read and analyze text only. Skill scripts are never executed.",
+    try: "Try an example",
     featuresTitle: "What it does",
     features: [
       ["Inputs and outputs", "See the files, data, and permissions a skill needs and what it produces.", "Input and output cards connected by a transformation arrow"],

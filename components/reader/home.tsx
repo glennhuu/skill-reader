@@ -33,6 +33,7 @@ export async function Home({ lang, searchParams }: HomeProps & { lang: HomeLangu
   const choices = await homeResults();
   return <>
     <header className="home-bar">
+      <h1 id="home-heading"><Brand /></h1>
       <LanguageSwitch lang={lang} />
     </header>
     <main>
@@ -40,7 +41,6 @@ export async function Home({ lang, searchParams }: HomeProps & { lang: HomeLangu
         <div className="home-main">
           <div className="home-content">
             <div className="home-identity">
-              <h1 id="home-heading"><Brand /></h1>
               <p>{copy.tagline}</p>
             </div>
             <HomeForm lang={lang} initialError={error && errors.has(error) ? error as HomeError : undefined} />
@@ -48,7 +48,6 @@ export async function Home({ lang, searchParams }: HomeProps & { lang: HomeLangu
               <p>{copy.try} <span aria-hidden="true">·</span> {choices.length ? choices.map(({ path, name }) =>
                 <a key={path} href={path}>{name}</a>) :
                 <Link href="/github/anthropics/skills" prefetch={false} rel="nofollow">{copy.sample}</Link>}</p>
-              <p>{copy.safety}</p>
             </div>
           </div>
         </div>

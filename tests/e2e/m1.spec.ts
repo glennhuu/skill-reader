@@ -11,7 +11,7 @@ const newSkill = `${example}/tree/${changed}/${directory}`;
 test("validates the homepage form immediately and redirects valid GitHub links with 302", async ({ page, request }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1, name: "Skill Reader" })).toBeVisible();
-  await expect(page.getByText("看懂一个 Agent Skill，只需要一个链接")).toBeVisible();
+  await expect(page.getByText("Agent Skill Analyzer")).toBeVisible();
   const submit = page.getByRole("button", { name: "分析 Skill 链接" });
   await submit.click();
   await expect(page.getByRole("main").getByRole("alert")).toHaveText("请输入一个 GitHub 仓库或 Skill 链接");
