@@ -1,36 +1,46 @@
-# Skill Reader
+<p align="center">
+  <img src="./docs/assets/hero.svg" width="100%" alt="Skill Reader — Turn any GitHub SKILL.md into a clear flowchart, token budget, and risk check">
+</p>
 
-可视化 Agent Skill 流程阅读器
+**Skill Reader** turns any GitHub `SKILL.md` into an interactive flowchart, context token budget, and risk report. Built for Claude Code, Codex, Gemini CLI, and compatible agents, it lets you inspect what a skill actually does—and verify every claim against cited source lines—before installing it.
 
-## 本地开发
+## Features
 
-使用 Node.js 24 和 pnpm 10。通过 Corepack 安装的 pnpm 会读取 `package.json` 中锁定的版本。首次使用 Corepack 时可运行 `corepack enable pnpm`。
+- **Interactive Execution Flowchart** — Transforms prose instructions and referenced docs into a branching workflow graph with decision diamonds, expandable subflows, and a plain-language walkthrough.
+- **Line-Cited Reader Studio** — Click any flowchart node, input/output field, prerequisite, or risk badge to jump straight to the exact file and line range in `SKILL.md`, `references/*`, or `scripts/*`.
+- **Three-Tier Token & Footprint Budget** — Estimates context window cost across **Idle** (always-loaded frontmatter), **Entry** (`SKILL.md` on activation), and **Max Context** (all referenced files), alongside disk composition.
+- **Hybrid Static + AI Risk Scanning** — Flags destructive commands, privilege escalation, credential or `.env` access, remote shell execution, and outbound uploads across Markdown, scripts, dependencies, and `allowed-tools`.
+- **Multi-Skill Repo Discovery** — Accepts full GitHub URLs or `owner/repo` shorthand, auto-discovers every skill inside multi-skill collections, and pins each analysis to an immutable commit SHA.
+- **Zero-Key Fallback & Prompt Isolation** — Runs out of the box in deterministic static mode without an LLM key, isolates untrusted skill files against prompt injection, and offers both English (`/en`) and Chinese (`/`) interfaces.
+
+## How It Works
+
+1. **Resolve** — Pins a GitHub repository, branch, or nested skill path to its canonical commit and directory tree SHA.
+2. **Parse & Scan** — Extracts YAML frontmatter, Markdown AST blocks, cross-file references, token budgets, and deterministic risk signals.
+3. **Extract *(Optional)*** — Streams structured, block-cited workflow graphs from OpenAI- or Anthropic-compatible models.
+4. **Validate & Cache** — Verifies every graph edge and line citation before caching the result in local SQLite.
+
+## Quick Start
+
+Requires **Node.js 24.x** and **pnpm 10**:
 
 ```sh
+corepack enable pnpm
 pnpm install --frozen-lockfile
 cp .env.example .env.local
 pnpm db:migrate
 pnpm dev
 ```
 
-打开 [http://localhost:3000](http://localhost:3000) 查看首页。
+Open `http://localhost:3000/en` (English) or `http://localhost:3000` (Chinese). Add `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` in `.env.local` to enable AI flowchart extraction—see [`.env.example`](.env.example) for all options.
 
-M0 启动需要 `SITE_URL` 和 `DATABASE_URL`。示例配置使用本地地址，并将 SQLite 文件保存在 `data/skill-reader.db`。迁移会创建所需目录，可重复运行。LLM、GitHub 和解析触发令牌的配置在 M0 为可选。
-
-修改 [Drizzle schema](lib/db/schema.ts) 后，用 `pnpm db:generate` 生成迁移，提交 `drizzle/` 中的 SQL 与元数据，再运行 `pnpm db:migrate`。
-
-## 验证
+Or run with **Docker Compose**:
 
 ```sh
-pnpm lint
-pnpm typecheck
-pnpm db:check
-pnpm test
-pnpm build
-pnpm exec playwright install chromium
-pnpm test:e2e
+cp .env.example .env
+docker compose up --build
 ```
 
-Playwright 在 3100 端口启动生产构建，验证首页在禁用 JavaScript 时仍能显示。
+## License
 
-完整设计与后续里程碑见 [设计规格](specs/README.md)。
+[Apache License 2.0](LICENSE)

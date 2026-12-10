@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="1200" height="300" viewBox="0 0 1200 300"
+     role="img" aria-labelledby="hero-title hero-desc">
+  <title id="hero-title">Skill Reader — Turn SKILL.md into Flow, Tokens, and Risk Checks</title>
+  <desc id="hero-desc">Minimal split hero showing Skill Reader transforming a SKILL.md file into a visual flowchart, token budget, and line-cited risk check.</desc>
+
+  <!-- Crisp warm-paper canvas -->
+  <rect x="0.75" y="0.75" width="1198.5" height="298.5" rx="20" fill="#fafbf7" stroke="#d4dfd5" stroke-width="1.5" />
+
+  <!-- Left: Clean editorial identity -->
+  <g id="title-block" transform="translate(84, 54)">
+    <rect x="0" y="0" width="34" height="34" rx="9" fill="#0c6259" />
+    <g transform="translate(3.5, 3.5) scale(0.56)">
+      <path fill="#d9edac" d="M40.45 6L36.57 13.67L20.6 13.67C18.48 13.67 16.94 15.26 16.94 16.92C16.94 18.44 18.34 20.17 20.95 20.17L29.49 20.17C34.41 20.17 40.66 23.55 40.66 31.08C40.66 36 36.59 42 28.32 42L7.34 42L11.54 34.33L27.98 34.33C29.86 34.33 31.67 32.97 31.67 31.08C31.67 29.04 29.64 27.83 27.98 27.83L19.04 27.83C14.54 27.83 8.07 24.47 8.07 17.31C8.07 12.11 12.6 6 20.99 6Z" />
+    </g>
+    <text x="46" y="23" fill="#0c6259"
+          font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
+          font-size="16" font-weight="600" letter-spacing="1.2">AGENT SKILL INSPECTOR</text>
+
+    <text x="0" y="92" fill="#182e2a"
+          font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif"
+          font-size="60" font-weight="750" letter-spacing="-1.6">Skill Reader</text>
+
+    <text x="0" y="138" fill="#4a635a"
+          font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif"
+          font-size="22" font-weight="450">Turn any GitHub SKILL.md into a clear</text>
+    <text x="0" y="168" fill="#4a635a"
+          font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif"
+          font-size="22" font-weight="450">flowchart, token budget, and risk check.</text>
+  </g>
+
+  <!-- Right: Frameless 5-shape schematic -->
+  <g id="minimal-flow">
+    <!-- Connectors -->
+    <line x1="812" y1="150" x2="850" y2="150" stroke="#0c6259" stroke-width="2" />
+
+    <!-- Top branch -->
+    <path d="M872 128 L872 89 Q872 77 884 77 L938 77" fill="none" stroke="#648673" stroke-width="1.8" />
+    <path d="M933 72.5 L940 77 L933 81.5" fill="none" stroke="#648673" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+
+    <!-- Middle branch -->
+    <line x1="894" y1="150" x2="938" y2="150" stroke="#0c6259" stroke-width="2" />
+    <path d="M933 145.5 L940 150 L933 154.5" fill="none" stroke="#0c6259" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+
+    <!-- Bottom branch -->
+    <path d="M872 172 L872 211 Q872 223 884 223 L938 223" fill="none" stroke="#648673" stroke-width="1.8" />
+    <path d="M933 218.5 L940 223 L933 227.5" fill="none" stroke="#648673" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+
+    <!-- Input node -->
+    <rect x="668" y="124" width="144" height="52" rx="12" fill="#ffffff" stroke="#8eab97" stroke-width="1.6" />
+    <text x="740" y="157" text-anchor="middle" fill="#182e2a"
+          font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
+          font-size="20" font-weight="650">SKILL.md</text>
+
+    <!-- Decision diamond -->
+    <path d="M872 128 L894 150 L872 172 L850 150 Z" fill="#d9edac" stroke="#0c6259" stroke-width="2" />
+
+    <!-- Output 1: Flowchart -->
+    <rect x="946" y="54" width="170" height="46" rx="11" fill="#ffffff" stroke="#bccdc0" stroke-width="1.5" />
+    <circle cx="970" cy="77" r="4.5" fill="#0c6259" />
+    <text x="986" y="83" fill="#182e2a"
+          font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif"
+          font-size="19" font-weight="600">Flowchart</text>
+
+    <!-- Output 2: ~1.4k Tokens -->
+    <rect x="946" y="127" width="170" height="46" rx="11" fill="#edf4e7" stroke="#0c6259" stroke-width="1.8" />
+    <circle cx="970" cy="150" r="4.5" fill="#0c6259" />
+    <text x="986" y="156" fill="#0c6259"
+          font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif"
+          font-size="19" font-weight="650">~1.4k Tokens</text>
+
+    <!-- Output 3: Risks · L17 -->
+    <rect x="946" y="200" width="170" height="46" rx="11" fill="#ffffff" stroke="#bccdc0" stroke-width="1.5" />
+    <circle cx="970" cy="223" r="4.5" fill="#c77c14" />
+    <text x="986" y="229" fill="#182e2a"
+          font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif"
+          font-size="19" font-weight="600">Risks · L17</text>
+  </g>
+</svg>
