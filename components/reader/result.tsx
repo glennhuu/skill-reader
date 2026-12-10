@@ -170,7 +170,6 @@ export function ResultWorkspace({ result }: { result: ReaderResult }) {
   const [view, setView] = useState<{ selected: EvidenceSelection | null; revision: number; mobileOpen: boolean }>(
     { selected: null, revision: 0, mobileOpen: false },
   );
-  const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [split, setSplit] = useState(60);
   const workspace = useRef<HTMLDivElement>(null);
   const flowPanel = useRef<HTMLElement>(null);
@@ -204,6 +203,7 @@ export function ResultWorkspace({ result }: { result: ReaderResult }) {
     visit(graph.main, [], []);
     return keys;
   }, [graph.main, subflows]);
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set(expandKeys));
 
   function renderOutline(flow: Flow, ancestors: string[] = []) {
     return <ol>{orderedSteps(flow).map((node) => {

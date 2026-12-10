@@ -124,7 +124,7 @@ export default async function TreePage(props: Props) {
     {unchanged && <p className="title-note">此版本内容自 commit <code>{source.canonicalCommitSha.slice(0, 7)}</code> 起未变化</p>}
     {newer && <a className="github-link" href={treeUrl(source.owner, source.repo, newer.canonicalCommitSha, source.skillPath)}>有更新版本 →</a>}
   </section>}>
-    <ResultWorkspace result={readerResult} />
+    <ResultWorkspace key={result.analysisId} result={readerResult} />
     <section className="reader-card padded result-metadata">
       <h2>文件结构</h2>
       <p className="file-structure-summary">共 {footprint.disk.fileCount} 个文件 · 总计 {formatBytes(footprint.disk.totalBytes)}</p>

@@ -31,7 +31,9 @@ describe("environment configuration", () => {
     });
     expect(parseEnv({ ...required, LLM_SERVICE_TIER: " fast " }).LLM_SERVICE_TIER).toBe("fast");
     expect(parseEnv({ ...required, GITHUB_TIMEOUT_MS: "120000" }).GITHUB_TIMEOUT_MS).toBe(120000);
+    expect(parseEnv({ ...required, GITHUB_PROXY_URL: " http://127.0.0.1:7890 " }).GITHUB_PROXY_URL).toBe("http://127.0.0.1:7890");
     expect("CONTENT_LANG" in parsed).toBe(false);
+    expect(parsed.GITHUB_PROXY_URL).toBeUndefined();
   });
 
   it("reports missing required values together and points to the example", () => {
@@ -50,6 +52,10 @@ describe("environment configuration", () => {
 
     expect(parseInvalid).toThrow(/DATABASE_URL[\s\S]*SITE_URL[\s\S]*JOB_CONCURRENCY/);
     expect(parseInvalid).not.toThrow(secret);
+  });
+
+  it("rejects a GitHub proxy URL that is not HTTP(S)", () => {
+    expect(() => parseEnv({ ...required, GITHUB_PROXY_URL: "socks5://127.0.0.1:1080" })).toThrow(/GITHUB_PROXY_URL/);
   });
 
   it("resolves an absolute file URL without needing site settings", () => {

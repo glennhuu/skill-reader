@@ -45,6 +45,7 @@ const envSchema = storageSchema.extend({
   ANTHROPIC_BASE_URL: httpUrl.optional(),
   GITHUB_TOKEN: z.string().optional(),
   GITHUB_TIMEOUT_MS: positiveInt.default(60000),
+  GITHUB_PROXY_URL: httpUrl.optional(),
   GITHUB_API_BASE_URL: httpUrl.default("https://api.github.com"),
   GITHUB_RAW_BASE_URL: httpUrl.default("https://raw.githubusercontent.com"),
   GITHUB_CODELOAD_BASE_URL: httpUrl.default("https://codeload.github.com"),

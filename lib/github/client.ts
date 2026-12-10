@@ -1,3 +1,5 @@
+import { fetch as undiciFetch, ProxyAgent } from "undici";
+
 import { parseEnv } from "../env";
 import { encodePath } from "../routing/paths";
 import type { Repository } from "../routing/input";
@@ -5,7 +7,30 @@ import { RequestError } from "./error";
 
 export type GitHubConfig = Pick<ReturnType<typeof parseEnv>,
   "GITHUB_API_BASE_URL" | "GITHUB_RAW_BASE_URL" | "GITHUB_CODELOAD_BASE_URL" | "GITHUB_TOKEN" | "GITHUB_TIMEOUT_MS"
->;
+> & Partial<Pick<ReturnType<typeof parseEnv>, "GITHUB_PROXY_URL">>;
+
+const proxyRequests = new Map<string, typeof fetch>();
+
+/** Returns a fetch that tunnels every request through an HTTP(S) proxy, or the global fetch when no proxy is set. */
+export function createGitHubRequest(proxyUrl?: string): typeof fetch {
+  if (!proxyUrl) return fetch;
+  let request = proxyRequests.get(proxyUrl);
+  if (!request) {
+    // Node's built-in fetch rejects dispatchers from a separately installed undici, so proxied
+    // requests must go through undici's own fetch.
+    const dispatcher = new ProxyAgent(proxyUrl);
+    request = (input, init) => undiciFetch(input as string, { ...init, dispatcher } as Parameters<typeof undiciFetch>[1]) as unknown as Promise<Response>;
+    proxyRequests.set(proxyUrl, request);
+  }
+  return request;
+}
+
+// Logs the proxy without any credentials embedded in its URL.
+function proxyLabel(proxyUrl?: string) {
+  if (!proxyUrl) return "";
+  const { protocol, host } = new URL(proxyUrl);
+  return `，经代理 ${protocol}//${host} 访问`;
+}
 
 const responseUrls = new WeakMap<Response, string>();
 
@@ -27,7 +52,8 @@ export async function readGitHubResponse<T>(response: Response, read: (url: stri
 }
 
 export class GitHubClient {
-  constructor(private readonly config: GitHubConfig = parseEnv(process.env), private readonly request = fetch) {}
+  constructor(private readonly config: GitHubConfig = parseEnv(process.env),
+    private readonly request: typeof fetch = createGitHubRequest(config.GITHUB_PROXY_URL)) {}
 
   cacheKey(repository: Repository) {
     return JSON.stringify([this.config.GITHUB_API_BASE_URL, repository.owner.toLowerCase(), repository.repo.toLowerCase()]);
@@ -56,7 +82,7 @@ export class GitHubClient {
     } catch (cause) {
       signal?.throwIfAborted();
       throw new RequestError("GITHUB_UNAVAILABLE", "暂时无法连接 GitHub，请稍后重试。", 502, {
-        detail: `请求 GitHub 接口失败（${url}）`,
+        detail: `请求 GitHub 接口失败（${url}）${proxyLabel(this.config.GITHUB_PROXY_URL)}`,
         cause,
       });
     }
