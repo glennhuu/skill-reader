@@ -64,14 +64,14 @@ it("returns only completed non-degraded featured results for featured listings",
   }]);
 });
 
-it("renders the language switcher showing the current language with a dropdown for other languages", () => {
+it("renders the language icon and marks the current language in the dropdown", () => {
   const zhHtml = renderToStaticMarkup(createElement(LanguageSwitch, { lang: "zh" }));
-  expect(zhHtml).toMatch(/<summary class="language-pill">.*<span>简体中文<\/span>.*<\/summary>/);
+  expect(zhHtml).toMatch(/<summary[^>]+aria-label="切换语言"[^>]*><svg\b.*<\/svg><\/summary>/);
   expect(zhHtml).toContain('href="/" hrefLang="zh-CN" lang="zh-CN" aria-current="page"');
   expect(zhHtml).toContain('href="/en" hrefLang="en" lang="en" class="language-option"');
 
   const enHtml = renderToStaticMarkup(createElement(LanguageSwitch, { lang: "en" }));
-  expect(enHtml).toMatch(/<summary class="language-pill">.*<span>English<\/span>.*<\/summary>/);
+  expect(enHtml).toMatch(/<summary[^>]+aria-label="Switch language"[^>]*><svg\b.*<\/svg><\/summary>/);
   expect(enHtml).toContain('href="/en" hrefLang="en" lang="en" aria-current="page"');
   expect(enHtml).toContain('href="/" hrefLang="zh-CN" lang="zh-CN" class="language-option"');
 });

@@ -10,26 +10,24 @@ import { treeUrl } from "@/lib/routing/paths";
 import type { MirrorTarget, ReadySkill, Resolution, SkillListing } from "@/lib/routing/resolution";
 import { followAnalysis, resolveAnalysis, startAnalysis } from "./analysis-client";
 import { AnalysisTracker, PartialView, type StageState } from "./analysis-progress";
-import { AnalysisFrame, originalGitHubUrl, SkillBlueprint } from "./analyzing-frame";
+import { analysisName, AnalysisFrame, originalGitHubUrl } from "./analyzing-frame";
 import { Icon } from "./icon";
 import { getPreferredContentLang, takeTrigger } from "./navigation";
-import { ReaderShell } from "./shell";
+import { ReaderPath, ReaderShell } from "./shell";
 import { SkillList } from "./skill-list";
 
 const message = {
   "zh-CN": {
-    start: "开始解析", retry: "重试解析", edit: "返回首页修改链接", ready: "待解析",
-    readyDetail: "解析将读取 Skill 的文档和相关文件，生成可核对原文的执行流程。",
+    start: "开始解析", retry: "重试解析", edit: "返回首页修改链接",
     error: "暂时无法解析 Skill", failure: "解析失败，请重试。", unavailable: "解析服务暂未配置。",
     missing: "这里没有找到 skill（缺少 SKILL.md）", missingDetail: "请检查仓库、提交或目录链接。",
-    nearby: "当前层目录", root: "仓库根目录", done: "✓ 解析完成", analyzing: "解析中", javascript: "请启用 JavaScript 以开始解析。",
+    nearby: "当前层目录", root: "仓库根目录", done: "解析完成", analyzing: "正在解析", javascript: "请启用 JavaScript 以开始解析。",
   },
   en: {
-    start: "Start analysis", retry: "Retry analysis", edit: "Edit link on homepage", ready: "Ready to analyze",
-    readyDetail: "Read the Skill’s documentation and related files to build a flowchart with source references.",
+    start: "Start analysis", retry: "Retry analysis", edit: "Edit link on homepage",
     error: "Could not analyze Skill", failure: "Analysis failed. Please try again.", unavailable: "The analysis service is unavailable.",
     missing: "No Skill found (SKILL.md is missing)", missingDetail: "Check the repository, commit, or directory link.",
-    nearby: "Nearby directories", root: "Repository root", done: "✓ Analysis complete", analyzing: "Analyzing",
+    nearby: "Nearby directories", root: "Repository root", done: "Analysis complete", analyzing: "Analyzing",
     javascript: "Enable JavaScript to start analysis.",
   },
 };
@@ -40,13 +38,17 @@ export function ResolvedSkillList({ listing, language = "zh-CN" }: { listing: Sk
   const { repository, commitSha, items, canAnalyze, discoveryError, skillPath } = listing;
   const repo = listing.kind === "repo";
   const en = language === "en";
-  return <ReaderShell repository={repository} language={language} title={<section className="reader-card title-card">
-    <h1>{repo ? `${repository.owner}/${repository.repo}` : en ? "Choose a Skill" : "选择 Skill"}</h1>
-    <p className="muted">{repo ? (en ? "Agent Skills in this repository" : "仓库中的 Agent Skills") :
-      `${skillPath || message[language].root} · ${items.length} ${en ? "Skills" : "个 Skill"}`}</p>
-  </section>}>
-    {discoveryError && <p role="status" className="reader-card padded muted">{discoveryError}</p>}
-    {(!discoveryError || items.length > 0) && <SkillList {...{ items, repository, commitSha, canAnalyze, language }} />}
+  return <ReaderShell page="directory" language={language}>
+    <div className="wrap directory-page">
+      <ReaderPath repository={repository} version={commitSha && "@" + commitSha.slice(0, 7)} path={skillPath} language={language} />
+      <div className="page-head"><div>
+        <h1>{repo ? `${repository.owner}/${repository.repo}` : en ? "Choose a Skill" : "选择 Skill"}</h1>
+        <p>{repo ? (en ? "Agent Skills in this repository" : "仓库中的 Agent Skills") :
+          `${skillPath || message[language].root} · ${items.length} ${en ? "Skills" : "个 Skill"}`}</p>
+      </div></div>
+      {discoveryError && <p role="status" className="reader-card padded muted">{discoveryError}</p>}
+      {(!discoveryError || items.length > 0) && <SkillList {...{ items, repository, commitSha, canAnalyze, language }} />}
+    </div>
   </ReaderShell>;
 }
 
@@ -67,7 +69,7 @@ export function AnalyzingPage({ initial, preset, initialError }: {
   const ready = resolution?.kind === "ready" ? resolution : undefined;
   const [completed, setCompleted] = useState<string>();
   const name = partial?.overview.name || ready?.skill.name;
-  const titleName = name || `${initial.owner}/${initial.repo}`;
+  const titleName = name || analysisName(initial);
   const editUrl = `${language === "en" ? "/en" : "/"}?url=${encodeURIComponent(originalInput || originalGitHubUrl(initial))}`;
 
   function receive(event: ProgressEvent) {
@@ -101,6 +103,9 @@ export function AnalyzingPage({ initial, preset, initialError }: {
       const job = next.analysisId
         ? await followAnalysis(next.analysisId, signal, receive)
         : await startAnalysis(next.target, next.token!, signal, retry || Boolean(next.error));
+      if ("status" in job && job.status === "queued") {
+        setProgress((current) => ({ ...current, queued: { stage: "queued", status: "queued" } }));
+      }
       const result = "status" in job && job.status !== "done" ? await followAnalysis(job.analysisId, signal, receive) : job;
       signal.throwIfAborted();
       setError(undefined);
@@ -164,42 +169,34 @@ export function AnalyzingPage({ initial, preset, initialError }: {
     kind: "tree", owner: ready.target.owner, repo: ready.target.repo,
     segments: [ready.target.commitSha, ...ready.target.skillPath.split("/").filter(Boolean)],
   } : initial;
-  const showFallbackTitle = !busy && !completed && (error || missing || emptyRepo);
-  return <AnalysisFrame target={ready ? currentTarget : initial} name={showFallbackTitle ? titleName : name} language={language}
-    description={partial?.overview.description || ready?.skill.description}>
+  const status = completed ? "complete" : busy ? "running" : "idle";
+  return <AnalysisFrame target={currentTarget} original={initial.kind === "blob" ? initial : currentTarget}
+    name={titleName} language={language} status={status} description={partial?.overview.description || ready?.skill.description}>
     {(busy || completed) && <AnalysisTracker {...{ progress, language, degraded }}
       complete={Boolean(completed)} attached={Boolean(ready?.analysisId)} />}
-    {partial && <PartialView key={partial.entry.path} partial={partial} language={language} />}
     {!busy && !completed && error && <section className="reader-card padded missing-card">
       <h2>{copy.error}</h2><p className="analysis-error" role="alert">{error}</p>
       <div className="analysis-actions">
-        <button type="button" className="primary-button" onClick={() => void run(undefined, true, true)}>
+        <button type="button" className="btn green" onClick={() => void run(undefined, true, true)}>
           <Icon name="refresh" />{copy.retry}
         </button>
-        <Link className="secondary-button" href={editUrl}>{copy.edit}</Link>
+        <Link className="btn light" href={editUrl}>{copy.edit}</Link>
       </div>
     </section>}
+    {(busy || completed || partial) && <PartialView partial={partial} language={language} />}
     {(missing || emptyRepo) && <section className="reader-card padded missing-card">
       <h2>{copy.missing}</h2><p className="muted">{copy.missingDetail}</p>
       {!!missing?.directories.length && <><h3>{copy.nearby}</h3><ul>{missing.directories.map((path) => <li key={path}>
-        <Link prefetch={false} className="github-link mono" rel="nofollow"
+        <Link prefetch={false} className="reader-link mono" rel="nofollow"
           href={treeUrl(missing.input.owner, missing.input.repo, missing.input.commitSha, path)}>{path}</Link>
       </li>)}</ul></>}
-      <Link className="secondary-button" href={editUrl}>{copy.edit}</Link>
+      <Link className="btn light" href={editUrl}>{copy.edit}</Link>
     </section>}
-    {ready && !busy && !error && !completed && <section className="reader-card analysis-pipeline">
-      <div className="analysis-pipeline-body">
-        <div className="analysis-stage-copy">
-          <h2>{copy.ready}</h2><p>{copy.readyDetail}</p>
-          <p className="mono">{ready.target.skillPath || copy.root}
-            {ready.skill.fileCount !== null && (language === "en" ? ` · ${ready.skill.fileCount} files` : ` · ${ready.skill.fileCount} 个文件`)}</p>
-          {ready.token ? <button type="button" className="primary-button" onClick={() => void run(ready, true)}>
-            <Icon name="search" />{copy.start}
-          </button> : <p role="status">{copy.unavailable}</p>}
-        </div>
-        <SkillBlueprint active={false} />
-      </div>
-    </section>}
+    {ready && !busy && !error && !completed && <AnalysisTracker progress={{}} language={language} ready>
+      {ready.token ? <button type="button" className="btn green start-analysis" onClick={() => void run(ready, true)}>
+        {copy.start}<Icon name="arrow" />
+      </button> : <p role="status">{copy.unavailable}</p>}
+    </AnalysisTracker>}
     <p className="reader-card padded analysis-noscript">{copy.javascript}</p>
   </AnalysisFrame>;
 }

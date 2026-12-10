@@ -1,15 +1,23 @@
 import { randomUUID } from "node:crypto";
 import { unstable_cache } from "next/cache";
-import Image from "next/image";
 import Link from "next/link";
 
 import { featuredResults, getDatabase } from "@/lib/db/results";
 import { Brand } from "./brand";
-import { homeCopy, type HomeLanguage } from "./home-copy";
+import { homeCopy, type HomeLanguage } from "./home-copywriting";
 import { HomeForm, LanguageSwitch } from "./home-form";
+import { HomeTour } from "./home-tour";
+import { Icon } from "./icon";
 
 const cacheGeneration = randomUUID();
-const illustrations = ["io", "flow", "evidence", "risk"];
+const projectUrl = "https://github.com/GlennHuu/skill-reader";
+const sampleRepository = "/github/anthropics/skills";
+const sampleArt = [
+  <><span className="sample-sheet" /><span className="sample-comment" /></>,
+  <><span className="sample-table" /><Icon name="arrow" /><span className="sample-rows" /></>,
+  <><span className="sample-leaf" /><span className="sample-leaf" /><span className="sample-leaf" />
+    <span className="sample-bookmark" /></>,
+];
 
 async function listHomeSkills() {
   return featuredResults(3);
@@ -24,48 +32,61 @@ function homeResults() {
     { revalidate: 3600, tags: ["home-skills"] })();
 }
 
-
 export async function Home({ lang }: { lang: HomeLanguage }) {
   const copy = homeCopy[lang];
   const choices = await homeResults();
-  return <>
+  const firstExample = choices[0];
+  return <div className="home-page">
     <header className="home-bar">
-      <h1 id="home-heading"><Brand /></h1>
-      <LanguageSwitch lang={lang} />
+      <div className="home-wrap home-bar-inner">
+        <Link href={lang === "en" ? "/en" : "/"}><Brand /></Link>
+        <nav aria-label={copy.navigation}>
+          <a className="home-github" href={projectUrl} aria-label={copy.project} title={copy.project}
+            rel="noopener noreferrer nofollow">
+            <Icon name="github" />
+          </a>
+          <LanguageSwitch lang={lang} />
+        </nav>
+      </div>
     </header>
     <main>
       <section className="home-canvas" aria-labelledby="home-heading">
-        <div className="home-main">
-          <div className="home-content">
-            <div className="home-identity">
-              <p>{copy.tagline}</p>
-            </div>
-            <HomeForm lang={lang} />
-            <div className="home-help">
-              <p>{copy.try} <span aria-hidden="true">·</span> {choices.length ? choices.map(({ path, name }) =>
-                <a key={path} href={path}>{name}</a>) :
-                <Link href="/github/anthropics/skills" prefetch={false} rel="nofollow">{copy.sample}</Link>}</p>
-            </div>
+        <div className="home-content">
+          <div className="home-route" aria-hidden="true">
+            <span /><Icon name="flow" /><span />
           </div>
+          <h1 id="home-heading">{copy.heading}</h1>
+          <p className="home-intro">{copy.intro}</p>
+          <HomeForm lang={lang} />
+          <Link className="home-trial" href={firstExample?.path ?? sampleRepository}
+            prefetch={false} rel={firstExample ? undefined : "nofollow"}>
+            {firstExample ? copy.trial : copy.sample} <Icon name="arrow" />
+          </Link>
         </div>
       </section>
-      <div className="home-sections reader-wrap">
-        <section aria-labelledby="home-features">
-          <h2 id="home-features">{copy.featuresTitle}</h2>
-          <div className="home-feature-grid">{copy.features.map(([title, description, alt], index) =>
-            <article className="reader-card home-feature" key={title}>
-              <Image src={`/home/${illustrations[index]}.svg`} alt={alt} width={320} height={144} unoptimized />
-              <div className="padded"><h3>{title}</h3><p>{description}</p></div>
-            </article>)}</div>
-        </section>
-      </div>
+      {firstExample && <section className="home-wrap home-samples" aria-labelledby="home-samples-heading">
+        <h2 id="home-samples-heading">{copy.samples}</h2>
+        <div className="home-sample-grid">
+          {choices.map(({ path, name }, index) => (
+            <a className="home-sample" key={path} href={path}>
+              <div className="home-sample-art" aria-hidden="true">{sampleArt[index]}</div>
+              <div className="home-sample-text">
+                <code>{path.split("/").slice(2, 4).join("/")}</code>
+                <h3>{name}</h3>
+              </div>
+              <Icon name="arrowUpRight" className="home-sample-arrow" />
+            </a>
+          ))}
+        </div>
+      </section>}
+      <HomeTour lang={lang} />
     </main>
-    <footer className="reader-wrap home-footer">
-      <section><h2>{copy.about}</h2><p>{copy.aboutText}</p></section>
-      <section><h2>{copy.privacy}</h2><p>{copy.privacyText}</p></section>
-      <nav aria-label={lang === "zh" ? "页脚导航" : "Footer navigation"}>
-        <a href="https://github.com/GlennHuu/skill-reader" rel="noopener noreferrer nofollow">{copy.project}</a>
-      </nav>
+    <footer className="home-wrap home-footer">
+      <span>Skill Reader</span>
+      <a href={projectUrl + "/issues/new"} target="_blank" rel="noopener noreferrer nofollow"
+        aria-label={copy.bugReport} title={copy.bugReport}>
+        <Icon name="bug" />Bug Report
+      </a>
     </footer>
-  </>;
+  </div>;
 }

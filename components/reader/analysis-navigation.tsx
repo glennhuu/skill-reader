@@ -25,7 +25,7 @@ export function useAnalysisNavigation() {
   return {
     navigate,
     preview: preview && createPortal(
-      <div className="analysis-navigation-preview" inert><AnalysisLoading {...preview} /></div>,
+      <div className="analysis-navigation-preview" inert><AnalysisLoading {...preview} preview /></div>,
       document.body,
     ),
   };

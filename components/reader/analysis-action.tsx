@@ -1,16 +1,16 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 
 import type { PartialAnalysis, ProgressEvent } from "@/lib/analysis/progress";
 import type { AnalysisTarget } from "@/lib/analysis/service";
 import { followAnalysis, startAnalysis } from "./analysis-client";
-import { AnalysisProgress, type StageState } from "./analysis-progress";
+import { AnalysisTracker, PartialView, type StageState } from "./analysis-progress";
 import { Icon } from "./icon";
 
-export function AnalysisAction({ target, token }: {
-  target: AnalysisTarget; token: string | null;
+export function AnalysisAction({ target, token, children }: {
+  target: AnalysisTarget; token: string | null; children: ReactNode;
 }) {
   const router = useRouter();
   const [working, setWorking] = useState(false);
@@ -19,7 +19,6 @@ export function AnalysisAction({ target, token }: {
   const [progress, setProgress] = useState<StageState>({});
   const [partial, setPartial] = useState<PartialAnalysis | null>(null);
   const [degraded, setDegraded] = useState(false);
-  const [elapsed, setElapsed] = useState(0);
   const active = useRef<AbortController | null>(null);
 
   async function run() {
@@ -29,28 +28,16 @@ export function AnalysisAction({ target, token }: {
     setWorking(true);
     setError(undefined);
     setDegraded(false);
-    setElapsed(0);
-    setProgress({
-      repository: { stage: "repository", status: "running", message: "正在校验仓库与目录信息…" },
-    });
+    setProgress({});
     setPartial(null);
     function receive(event: ProgressEvent) {
-      if (event.event === "stage") {
-        setProgress((current) => {
-          const latest = current.llm;
-          const completed = event.data.stage === "validate" && latest
-            ? { ...current, llm: { ...latest, status: "done" as const } } : current;
-          const checks = completed.validate;
-          const previous = event.data.stage === "graph" && checks
-            ? { ...completed, validate: { ...checks, status: "done" as const } } : completed;
-          return { ...previous, [event.data.stage]: event.data };
-        });
-      }
+      if (event.event === "stage") setProgress((current) => ({ ...current, [event.data.stage]: event.data }));
       if (event.event === "partial") setPartial(event.data);
       if (event.event === "error" && event.data.degraded) setDegraded(true);
     }
     try {
       const job = await startAnalysis(target, token, controller.signal, true);
+      if (job.status === "queued") setProgress({ queued: { stage: "queued", status: "queued" } });
       const result = job.status === "done" ? job : await followAnalysis(job.analysisId, controller.signal, receive);
       startTransition(() => {
         if (result.canonicalUrl !== window.location.pathname) router.replace(result.canonicalUrl);
@@ -66,15 +53,6 @@ export function AnalysisAction({ target, token }: {
     }
   }
 
-  useEffect(() => {
-    if (!working) return;
-    const startedAt = Date.now();
-    const timer = window.setInterval(() => {
-      setElapsed(Math.floor((Date.now() - startedAt) / 1000));
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, [working]);
-
   useEffect(() => () => {
     active.current?.abort();
     active.current = null;
@@ -83,13 +61,16 @@ export function AnalysisAction({ target, token }: {
   const busy = working || refreshing;
   return <div className="analysis-action">
     <div className="analysis-action-bar">
-      <button type="button" className="secondary-button" onClick={() => void run()} disabled={busy || !token}>
+      {children}
+      <button type="button" className="btn light" onClick={() => void run()} disabled={busy || !token}>
         <Icon name="refresh" />{busy ? "正在解析…" : "重试"}
       </button>
       {!token && <p className="analysis-status" role="status">解析服务暂未配置。</p>}
     </div>
-    {(busy || partial) && <AnalysisProgress progress={progress} partial={partial} degraded={degraded}
-      commit={target.commitSha} skill={target.skillPath} elapsed={elapsed} />}
+    {(busy || (error && partial)) && <div className="retry-progress">
+      <AnalysisTracker language="zh-CN" progress={progress} degraded={degraded} complete={refreshing && !working} />
+      <PartialView partial={partial} />
+    </div>}
     {error && <p role="alert">{error}</p>}
   </div>;
 }

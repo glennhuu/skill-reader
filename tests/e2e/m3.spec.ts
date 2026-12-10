@@ -8,7 +8,7 @@ const skill = `${repository}/tree/${commit}/Skills/PDF%20Pack`;
 test.describe("M3 visual reader", () => {
   test.use({ baseURL: "http://127.0.0.1:3102" });
 
-  test("streams the skeleton to both visitors and refreshes the canonical page into the linked canvas", async ({ page, request, browser, baseURL }) => {
+  test("streams the file preview to both visitors and refreshes the canonical page into the linked canvas", async ({ page, request, browser, baseURL }) => {
     await page.goto(skill);
     const response = page.waitForResponse((answer) => new URL(answer.url()).pathname === "/api/analyses");
     await page.getByRole("button", { name: "开始解析" }).click();
@@ -17,19 +17,26 @@ test.describe("M3 visual reader", () => {
     expect(job.status).toBe("running");
     const stream = request.get(`/api/analyses/${job.analysisId}/events`);
 
-    const partial = page.getByRole("region", { name: "解析中的结构预览" });
-    await expect(partial.getByText("Read scanned reports and fill forms.", { exact: true })).toBeVisible();
-    await expect(partial.getByRole("navigation", { name: "Skill 目录文件树" })).toBeVisible();
-    await expect(partial.getByText("正在生成流程图…")).toBeVisible();
-    await expect(partial.getByLabel("入口原文预览")).toContainText("# Read PDF");
-    await expect(page.getByLabel("解析进度")).toContainText("3 个文件 · 1 个引用文档 · 1 个脚本");
-    await expect(page).toHaveURL(skill);
+    const partial = page.getByRole("region", { name: "文件预览" });
+    async function checkPreview() {
+      await expect(page.locator(".page-head")).toContainText("Read scanned reports and fill forms.");
+      const previewFile = partial.getByRole("combobox", { name: "源文件" });
+      await expect(previewFile).toHaveValue("SKILL.md");
+      await expect(partial.getByLabel("入口原文预览").locator('[data-line="6"]')).toContainText("# Read PDF");
+      await previewFile.selectOption("scripts/fill.py");
+      await expect(partial.getByText("此文件在解析完成后可查看。")).toBeVisible();
+      await expect(partial.getByLabel("入口原文预览")).toHaveCount(0);
+      await expect(page.getByLabel("解析进度")).toContainText("3 个文件 · 1 个引用文档 · 1 个脚本");
+      await expect(page).toHaveURL(skill);
+    }
 
     const second = await page.context().newPage();
     try {
-      await second.goto(skill);
-      await expect(second.getByText("正在解析中，已为你接入进度")).toBeVisible();
-      await expect(second.getByRole("region", { name: "解析中的结构预览" })).toBeVisible();
+      const joined = second.goto(skill, { waitUntil: "domcontentloaded" }).then(async () => {
+        await expect(second.getByText("正在解析中，已为你接入进度")).toBeVisible();
+        await expect(second.getByRole("region", { name: "文件预览" })).toBeVisible();
+      });
+      await Promise.all([joined, checkPreview()]);
       await expect(second.getByRole("heading", { name: "执行流程（AI 总结）" })).toBeVisible();
       await expect(second).toHaveURL(skill);
     } finally {
@@ -44,18 +51,23 @@ test.describe("M3 visual reader", () => {
     await expect(partial).toHaveCount(0);
     await expect(page).toHaveURL(skill);
 
-    const flow = page.getByRole("region", { name: "流程与分支图" });
-    const evidence = page.getByRole("region", { name: "原文依据" });
-    const text = page.getByRole("region", { name: "执行流程（AI 总结）" });
-    const overview = page.getByRole("region", { name: "Skill 概览" });
+    const flow = page.getByRole("region", { name: "执行流程" });
+    const evidence = page.getByRole("complementary", { name: "原文依据" });
+    const text = page.locator("details.text-flow");
+    const overview = page.getByRole("complementary", { name: "技能概览" });
     const line = (number: number) => evidence.locator(`[data-line="${number}"][data-highlighted="true"]`);
-    const metricsToggle = overview.getByRole("button", { name: "体量明细" });
+    const metricsToggle = overview.locator(".footprint-details summary");
     const tiers = overview.getByRole("table", { name: "上下文用量估算" });
-    await expect(metricsToggle).toHaveAttribute("aria-expanded", "false");
+    await expect(overview.locator(".footprint-details")).not.toHaveAttribute("open");
     await expect(tiers).toBeHidden();
     await metricsToggle.click();
-    await expect(metricsToggle).toHaveAttribute("aria-expanded", "true");
+    await expect(overview.locator(".footprint-details")).toHaveAttribute("open", "");
     await expect(tiers.getByRole("rowheader")).toHaveText(["常驻", "激活", "引用上限"]);
+    const { scrollHeight, footerBottom } = await page.locator("#foot").evaluate((footer) => ({
+      scrollHeight: document.documentElement.scrollHeight,
+      footerBottom: footer.getBoundingClientRect().bottom + window.scrollY,
+    }));
+    expect(scrollHeight, "The Result page should end at the footer").toBeLessThanOrEqual(Math.ceil(footerBottom) + 1);
     await metricsToggle.click();
     await expect(tiers).toBeHidden();
 
@@ -87,7 +99,7 @@ test.describe("M3 visual reader", () => {
     await flow.getByRole("button", { name: "全屏画布" }).click();
     const exitFullscreen = flow.getByRole("button", { name: "退出全屏" });
     await expect(exitFullscreen).toBeVisible();
-    await expect(page.locator(".flow-panel:fullscreen")).toBeVisible();
+    await expect(page.locator(".map:fullscreen")).toBeVisible();
     await expect.poll(async () => (await stage.boundingBox())?.width ?? 0).toBeGreaterThan(inlineBounds!.width);
     await exitFullscreen.click();
     await expect(flow.getByRole("button", { name: "全屏画布" })).toBeVisible();
@@ -109,6 +121,7 @@ test.describe("M3 visual reader", () => {
     await expect(line(7)).toBeVisible();
     await flow.getByRole("button", { name: "否则" }).click();
     await expect(flow.getByRole("button", { name: "否则" })).toHaveAttribute("aria-pressed", "true");
+    await text.locator("summary").click();
     await expect(text).toContainText("拿到你的 PDF 报告后");
     await expect(text).toContainText("先检查报告是不是扫描件：如果是扫描件，先查看 OCR 说明并找你确认；否则直接进入表单准备。");
     await expect(text.getByRole("button")).toHaveCount(0);
@@ -120,7 +133,7 @@ test.describe("M3 visual reader", () => {
     await expect(overview.getByRole("button", { name: /表单文件.*文件.*填写后的报告/ })).toBeVisible();
     await expect(evidence.getByText("依据 [1/2]")).toBeVisible();
     await evidence.getByRole("button", { name: "下一条依据" }).click();
-    const file = evidence.getByRole("combobox", { name: "选择文件" });
+    const file = evidence.getByRole("combobox", { name: "源文件" });
     await expect(file).toHaveValue("references/forms.md");
     await expect(line(1)).toContainText("# Prepare fields");
     await evidence.getByRole("button", { name: "上一条依据" }).click();
@@ -153,48 +166,40 @@ test.describe("M3 visual reader", () => {
     await all.click();
     await expect(subflow).toHaveAttribute("aria-expanded", "true");
 
-    const tree = evidence.getByRole("navigation", { name: "Skill 目录文件树" });
-    await tree.getByText("references/", { exact: true }).click();
-    await expect(tree.getByRole("button", { name: /forms.md.*已引用/ })).toBeVisible();
-    await tree.getByText("scripts/", { exact: true }).click();
-    await tree.getByRole("button", { name: /fill.py/ }).click();
+    await evidence.getByRole("button", { name: "收起原文依据" }).click();
+    await expect(page.locator(".desk")).toHaveClass(/right-folded/);
+    await expect(evidence).toHaveCSS("width", "46px");
+    await overview.getByRole("link", { name: "scripts/fill.py" }).click();
+    await expect(evidence.getByRole("button", { name: "收起原文依据" })).toHaveAttribute("aria-expanded", "true");
     await expect(file).toHaveValue("scripts/fill.py");
     await expect(evidence.locator('[data-line="1"] .syntax-keyword')).toHaveText("import");
     await expect(evidence.locator("[data-highlighted=true]")).toHaveCount(0);
-
-    const divider = page.getByRole("separator", { name: "调整流程图与原文宽度" });
-    await divider.press("ArrowLeft");
-    await expect(divider).toHaveAttribute("aria-valuenow", "58");
-    const bounds = (await divider.boundingBox())!;
-    await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + 25);
-    await page.mouse.down();
-    await page.mouse.move(bounds.x + 55, bounds.y + 25, { steps: 4 });
-    await page.mouse.up();
-    await expect(divider).not.toHaveAttribute("aria-valuenow", "58");
-
-    await overview.getByRole("button", { name: "收起" }).click();
-    await expect(overview.getByText("1 项输入 · 1 项输出", { exact: false })).toBeVisible();
-    await expect(overview.getByText(/激活约 .* tokens · 磁盘/)).toBeVisible();
-    await page.reload();
-    await expect(overview.getByRole("button", { name: "展开", exact: true })).toHaveAttribute("aria-expanded", "false");
 
     const plain = await browser.newContext({ javaScriptEnabled: false, baseURL });
     try {
       const document = await plain.newPage();
       await document.goto(skill);
-      await expect(document.locator(".flow-panel noscript p")).toContainText("启用 JavaScript 可使用交互流程图。");
+      await expect(document.locator(".map noscript p")).toContainText("启用 JavaScript 可使用交互流程图。");
       await expect(document.getByRole("region", { name: "执行流程（AI 总结）" })).toContainText("运行本地脚本 scripts/fill.py");
     } finally {
       await plain.close();
     }
-    await page.setViewportSize({ width: 820, height: 900 });
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.reload();
+    await expect(page.locator(".desk")).toHaveClass(/left-folded right-folded/);
+    const rightToggle = evidence.locator(".pane-toggle");
+    await expect(rightToggle).toHaveAttribute("aria-expanded", "false");
     await node.click();
-    await expect(evidence).toHaveClass(/mobile-expanded/);
+    await expect(rightToggle).toHaveAttribute("aria-expanded", "true");
     await expect(line(7)).toBeVisible();
-    await evidence.getByRole("button", { name: "关闭原文依据" }).click();
-    await expect(evidence).not.toHaveClass(/mobile-expanded/);
-    await expect(node).toBeFocused();
+    await expect(rightToggle).toBeInViewport();
+    await rightToggle.click();
+    await expect(rightToggle).toHaveAttribute("aria-expanded", "false");
+    await overview.getByRole("button", { name: "展开技能概览" }).click();
+    await overview.getByRole("link", { name: "references/forms.md" }).click();
+    await expect(rightToggle).toHaveAttribute("aria-expanded", "true");
+    await expect(file).toHaveValue("references/forms.md");
+    await expect(rightToggle).toBeInViewport();
   });
 
   test("analyzes individual directory and switcher selections and keeps the bottom links indexable", async ({ page }) => {
@@ -224,10 +229,10 @@ test.describe("M3 visual reader", () => {
     // A completed base view is selectable in the switcher but ineligible for the bottom links.
     await page.goto(degraded);
     await page.getByRole("button", { name: "开始解析" }).click();
-    await expect(page.getByText("基础结构视图（未启用 AI 解析）")).toBeVisible();
+    await expect(page.locator(".result-status")).toHaveText("AI 解析失败，已为你展示基础结构");
     await page.goto(first);
 
-    const switcher = page.locator(".title-card .skill-switch");
+    const switcher = page.locator(".page-actions .skill-switch");
     const trigger = switcher.locator("summary");
     const search = switcher.getByRole("searchbox", { name: "搜索同仓库 Skill" });
     const unchecked = switcher.getByRole("link", { name: /Example Skill 11.*未解析/ });
@@ -265,9 +270,10 @@ test.describe("M3 visual reader", () => {
     await expect(completed).toBeVisible();
     expect(analysisRequests).toEqual(["Examples/Skill1", "Examples/Skill2", "Examples/Skill11"]);
 
-    const bottom = page.locator("section.result-metadata").filter({
+    const bottom = page.locator("details.result-metadata").filter({
       has: page.getByRole("heading", { name: "同仓库的其它 skill" }),
     });
+    await bottom.locator("summary").click();
     await expect(bottom.getByRole("link", { name: "Example Skill 1" })).toHaveAttribute("href", first);
     await expect(bottom.locator(`a[href="${degraded}"], a[href="${sibling}"], a[href="${directory}/Skill3"], a[rel="nofollow"]`)).toHaveCount(0);
     await trigger.click();
@@ -281,7 +287,8 @@ test.describe("M3 visual reader", () => {
 
     await page.goto(newer);
     await page.getByRole("button", { name: "开始解析" }).click();
-    const versions = page.locator("section.result-metadata").filter({ has: page.getByRole("heading", { name: "版本", exact: true }) });
+    const versions = page.locator("details.result-metadata").filter({ has: page.getByRole("heading", { name: "版本", exact: true }) });
+    await versions.locator("summary").click();
     await versions.getByRole("link", { name: commit.slice(0, 7) }).click();
     await expect(page).toHaveURL(first);
     const update = page.getByRole("link", { name: "有更新版本 →" });

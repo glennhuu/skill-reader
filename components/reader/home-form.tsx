@@ -7,18 +7,20 @@ import { parseGitHubInput } from "../../lib/routing/input";
 import { mirrorUrlForTarget } from "../../lib/routing/paths";
 import type { MirrorTarget } from "../../lib/routing/resolution";
 import { useAnalysisNavigation } from "./analysis-navigation";
-import type { HomeLanguage } from "./home-copy";
+import type { HomeLanguage } from "./home-copywriting";
 import { Icon } from "./icon";
 import { clearInApp, setPreferredContentLang } from "./navigation";
 
 const strings = {
   zh: {
-    label: "GitHub Skill 链接", submit: "分析", action: "分析 Skill 链接",
+    label: "GitHub 仓库或 Skill 链接", submit: "开始解析",
+    placeholder: "粘贴 GitHub 仓库或 Skill 链接", switchLanguage: "切换语言",
     empty: "请输入一个 GitHub 仓库或 Skill 链接", invalid: "这不像一个 GitHub 仓库链接",
     javascript: "请启用 JavaScript 以解析 GitHub Skill 链接。",
   },
   en: {
-    label: "GitHub Skill URL", submit: "Analyze", action: "Analyze Skill link",
+    label: "GitHub repository or Skill URL", submit: "Analyze",
+    placeholder: "Paste a GitHub link", switchLanguage: "Switch language",
     empty: "Enter a GitHub repository or Skill URL", invalid: "This does not look like a GitHub repository URL",
     javascript: "Enable JavaScript to analyze a GitHub Skill URL.",
   },
@@ -82,8 +84,8 @@ export function LanguageSwitch({ lang }: { lang: HomeLanguage }) {
         : (index + (event.key === "ArrowUp" ? items.length - 1 : 1)) % items.length;
       items[next]?.focus();
     }}>
-    <summary className="language-pill">
-      <Icon name="globe" /><span>{current.label}</span><Icon name="down" className="language-caret" />
+    <summary className="language-trigger" aria-label={strings[lang].switchLanguage} title={strings[lang].switchLanguage}>
+      <Icon name="language" />
     </summary>
     <ul className="language-menu">
       {languageOptions.map((option) => {
@@ -137,13 +139,13 @@ export function HomeForm({ lang }: { lang: HomeLanguage }) {
 
   return <form noValidate onSubmit={submit} className="home-form" aria-busy={Boolean(preview)}>
     <div className="input-shell" data-slot="card" aria-invalid={Boolean(error)}>
-      <span className="home-link-icon"><Icon name="link" /></span>
+      <Icon name="link" className="home-link-icon" />
       <label htmlFor="skill-url-input" className="sr-only">{copy.label}</label>
       <input ref={field} id="skill-url-input" name="url" type="text" inputMode="url" autoComplete="off" spellCheck={false}
-        placeholder="https://github.com/owner/repo/tree/main/..." aria-describedby="url-error-msg"
+        placeholder={copy.placeholder} aria-describedby="url-error-msg"
         aria-invalid={Boolean(error)} onChange={() => setError(undefined)} maxLength={4096} />
-      <button type="submit" className="primary-button" aria-label={copy.action} disabled={!enabled || Boolean(preview)}>
-        <Icon name="search" />{copy.submit}
+      <button type="submit" className="home-submit" disabled={!enabled || Boolean(preview)}>
+        {copy.submit}<Icon name="arrow" />
       </button>
     </div>
     {!enabled && <p className="home-noscript">{copy.javascript}</p>}

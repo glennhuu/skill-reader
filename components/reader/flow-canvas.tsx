@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import {
-  Background, BaseEdge, EdgeLabelRenderer, Handle, MarkerType, MiniMap, Position, ReactFlow,
+  BaseEdge, EdgeLabelRenderer, getViewportForBounds, Handle, MarkerType, MiniMap, Position, ReactFlow,
   type Edge, type EdgeProps, type Node, type NodeProps, type ReactFlowInstance,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
@@ -16,7 +16,9 @@ type Selection = (item: EvidenceSelection) => void;
 type CanvasNode = Node<LayoutNode & { selected: boolean; selectionId?: string; select: Selection; toggle: (id: string) => void }, "skillStep">;
 type CanvasEdge = Edge<LayoutEdge & { active: boolean; selected: boolean; select: Selection }, "skillEdge">;
 
-const nodeIcons = { start: "●", end: "■", step: "□", decision: "◇", ask_user: "💬", tool_call: "⬡", output: "📄", subflow: "▣" };
+const nodeIcons = {
+  start: "file", end: "check", step: "flow", decision: "branch", ask_user: "quote", tool_call: "code", output: "file", subflow: "layers",
+} as const;
 const unavailable = "AI 未能定位原文依据，请谨慎参考";
 
 function SkillStep({ data }: NodeProps<CanvasNode>) {
@@ -31,20 +33,19 @@ function SkillStep({ data }: NodeProps<CanvasNode>) {
       <button type="button" data-node-id={data.id} aria-pressed={selected} aria-expanded={child ? open : undefined}
         aria-label={[step.title, step.tool, unverified && "未验证"].filter(Boolean).join(" ")}
         aria-describedby={descriptionId} title={unverified ? unavailable : hinted ? step.detail : step.title}
-        className={`nodrag nopan flow-node ${unverified ? "flow-unverified" : ""} ${selected ? "node-selected" : ""}`}
+        className={`nodrag nopan step${unverified ? " flow-unverified" : ""}${selected ? " picked node-selected" : ""}`}
         onClick={() => {
           if (child) toggle(data.id);
           select(evidence);
         }}>
-        <span className="graph-node-icon" aria-hidden="true">{hinted ? "◇" : nodeIcons[step.type]}</span>
-        <span className="graph-node-copy">
-          <span className="graph-node-title">{step.title}</span>
-          {step.tool && <small className="mono graph-node-path">{step.tool}</small>}
-          {child && child.file !== step.title && <small className="mono graph-node-path" title={child.file}>{child.file}</small>}
-          {hinted && <small>{step.detail}</small>}
-          {unverified && <small className="graph-unverified">⚠ 未验证</small>}
-        </span>
-        {child && <span aria-hidden="true">{open ? "▾" : "▸"}</span>}
+        <small className="step-kind"><Icon name={hinted ? "branch" : nodeIcons[step.type]} />{stepLabels[step.type]}
+          {child && <Icon name={open ? "down" : "right"} className="step-caret" />}
+        </small>
+        <strong className="graph-node-title">{step.title}</strong>
+        {step.tool && <small className="mono graph-node-path">{step.tool}</small>}
+        {child && child.file !== step.title && <small className="mono graph-node-path" title={child.file}>{child.file}</small>}
+        {hinted && <small>{step.detail}</small>}
+        {unverified && <small className="graph-unverified"><Icon name="warning" />未验证</small>}
       </button>
       <span id={descriptionId} className="sr-only">{description}</span>
       {risks.length > 0 && <div className="graph-risks nowheel nodrag nopan" aria-label="关联风险">
@@ -64,7 +65,7 @@ function SkillEdge({ id, data, markerEnd, style }: EdgeProps<CanvasEdge>) {
   return <>
     <BaseEdge id={id} path={path} markerEnd={markerEnd} style={style} />
     {data.label && data.labelPosition && <EdgeLabelRenderer>
-      <button type="button" className={`small-button graph-edge-label nodrag nopan edge-${data.kind}`}
+      <button type="button" className={`graph-edge-label nodrag nopan edge-${data.kind}`}
         aria-pressed={data.selected} title={data.label} onClick={() => data.select(data.evidence)}
         style={{ transform: `translate(-50%, -50%) translate(${data.labelPosition.x}px,${data.labelPosition.y}px)` }}>
         {data.label}
@@ -75,12 +76,11 @@ function SkillEdge({ id, data, markerEnd, style }: EdgeProps<CanvasEdge>) {
 
 const nodeTypes = { skillStep: SkillStep };
 const edgeTypes = { skillEdge: SkillEdge };
-const legend = [["step", "步骤"], ["branch", "分支"], ["folder", "子流程"], ["tool", "工具"], ["warning", "未验证"]] as const;
 
-export default function FlowCanvas({ panel, main, subflows, expanded, risks, selected, select, clear, toggle, toggleAll, allExpanded }: {
+export default function FlowCanvas({ panel, main, subflows, expanded, risks, selected, select, clear, toggle, toggleAll, allExpanded, canExpand }: {
   panel: RefObject<HTMLElement | null>;
   main: Flow; subflows: Map<string, Flow>; expanded: Set<string>; risks: Risk[]; selected: EvidenceSelection | null;
-  select: Selection; clear: () => void; toggle: (id: string) => void; toggleAll: () => void; allExpanded: boolean;
+  select: Selection; clear: () => void; toggle: (id: string) => void; toggleAll: () => void; allExpanded: boolean; canExpand: boolean;
 }) {
   const [minimap, setMinimap] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
@@ -97,7 +97,7 @@ export default function FlowCanvas({ panel, main, subflows, expanded, risks, sel
   const edges: CanvasEdge[] = arrangement.edges.map((edge) => {
     const isSelected = selected?.id === edge.id;
     const active = isSelected || selected?.id === edge.source || selected?.id === edge.target;
-    const color = edge.kind === "error" ? "#b42318" : active ? "#006b69" : "#637d7c";
+    const color = edge.kind === "error" ? "#b42318" : active ? "#0c6259" : "#86a492";
     return { id: edge.id, source: edge.source, target: edge.target, type: "skillEdge", focusable: false,
       style: { stroke: color, strokeWidth: active ? 3.5 : 1.6, strokeDasharray: edge.kind === "loop" ? "6 4" : undefined },
       markerEnd: { type: MarkerType.ArrowClosed, color, width: 16, height: 16 },
@@ -105,13 +105,26 @@ export default function FlowCanvas({ panel, main, subflows, expanded, risks, sel
   });
 
   useEffect(() => {
-    if (!instance) return;
-    const frame = requestAnimationFrame(() => {
-      if (stage.current) void instance.fitBounds({ x: 0, y: 0, width: arrangement.width, height: arrangement.height },
-        { padding: 0.035, duration: motion() });
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [arrangement, fullscreen, instance]);
+    const element = stage.current;
+    if (!instance || !element) return;
+    let frame = 0;
+    const fit = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const { clientWidth, clientHeight } = element;
+        if (!clientWidth || !clientHeight) return;
+        const viewport = getViewportForBounds({ x: 0, y: 0, width: arrangement.width, height: arrangement.height },
+          clientWidth, clientHeight, 0.025, 1, 0.08);
+        void instance.setViewport(viewport, { duration: motion() });
+      });
+    };
+    const observer = new ResizeObserver(fit);
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, [arrangement, instance]);
 
   useEffect(() => {
     const syncFullscreen = () => setFullscreen(document.fullscreenElement === panel.current);
@@ -161,19 +174,20 @@ export default function FlowCanvas({ panel, main, subflows, expanded, risks, sel
   const unverified = [main, ...subflows.values()].reduce((count, flow) => count + flow.nodes.filter(isUnverified).length, 0);
   const fullscreenLabel = fullscreen ? "退出全屏" : "全屏画布";
   return <>
-    <header className="workspace-bar">
-      <h2><Icon name="tree" />流程与分支图</h2>
+    <header className="maphead">
+      <h2><Icon name="flow" />执行流程</h2>
       <div className="flow-tools">
-        <button type="button" className="tool-button" title={fullscreenLabel} aria-label={fullscreenLabel}
-          onClick={toggleFullscreen}><Icon name={fullscreen ? "minimize" : "maximize"} /></button>
+        <small>{main.edges.some(({ kind }) => kind === "branch") ? "条件分支" : "顺序流程"}</small>
         <button type="button" className="tool-button" title="缩小" aria-label="缩小"
           onClick={() => void instance?.zoomOut({ duration: motion() })}><Icon name="minus" /></button>
         <button type="button" className="tool-button" title="放大" aria-label="放大"
           onClick={() => void instance?.zoomIn({ duration: motion() })}><Icon name="plus" /></button>
         <button type="button" className="tool-button" title="展开或折叠全部子流程" aria-label="展开或折叠全部子流程"
-          aria-pressed={allExpanded} disabled={!subflows.size} onClick={toggleAll}><Icon name={allExpanded ? "fold" : "unfold"} /></button>
+          aria-pressed={allExpanded} disabled={!canExpand} onClick={toggleAll}><Icon name={allExpanded ? "fold" : "unfold"} /></button>
         <button type="button" className="tool-button" title="小地图" aria-label="小地图" aria-pressed={minimap}
           onClick={() => setMinimap((value) => !value)}><Icon name="tree" /></button>
+        <button type="button" className="tool-button" title={fullscreenLabel} aria-label={fullscreenLabel}
+          onClick={toggleFullscreen}><Icon name={fullscreen ? "minimize" : "maximize"} /></button>
       </div>
     </header>
     {fullscreenError && <p className="graph-warning" role="status">{fullscreenError}</p>}
@@ -183,13 +197,8 @@ export default function FlowCanvas({ panel, main, subflows, expanded, risks, sel
         onlyRenderVisibleElements={false} nodesDraggable={false} nodesConnectable={false} elementsSelectable={false}
         disableKeyboardA11y minZoom={0.025} maxZoom={2} zoomOnScroll panOnDrag
         fitView fitViewOptions={{ padding: 0.07, maxZoom: 1 }} onPaneClick={clear}>
-        <Background gap={20} color="#dce6e5" />
         {minimap && <MiniMap ariaLabel="流程小地图" pannable zoomable />}
       </ReactFlow>
     </div>
-    <footer className="workspace-footer"><span>图例</span>
-      {legend.map(([icon, label]) => <span key={icon}><Icon name={icon} />{label}</span>)}
-    </footer>
   </>;
 }
-

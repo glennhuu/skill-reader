@@ -34,9 +34,9 @@ export function layoutFlow(main: Flow, subflows: Map<string, Flow>, expanded: Se
         ? arrange(child, [...path, step.id], [...ancestors, child.id], id)
         : undefined;
       const tags = step.type === "tool_call" ? step.riskRefs.flatMap((ref) => riskById.get(ref) ?? []) : [];
-      const header = terminal ? 38 : 62 + (step.tool ? 20 : 0) + (isUnverified(step) ? 20 : 0) +
+      const header = (terminal ? 70 : 84) + (step.tool ? 20 : 0) + (isUnverified(step) ? 20 : 0) +
         (child && child.file !== step.title ? 18 : 0) + (step.detail === "此处可能有分支" ? 18 : 0) + (tags.length ? 32 : 0);
-      const width = Math.max(terminal ? 132 : 240, content?.width ?? 0);
+      const width = Math.max(terminal ? 172 : 230, content?.width ?? 0);
       const height = header + (content ? content.height : open ? 84 : 0);
       if (content) {
         for (const node of content.nodes) if (node.parentId === id) node.position.y += header;

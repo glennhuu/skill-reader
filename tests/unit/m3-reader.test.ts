@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test, vi } from "vitest";
 
+import { AnalysisTracker, PartialView } from "../../components/reader/analysis-progress";
 import { resultForReader } from "../../components/reader/data";
 import { instanceId, type Flow, type Step } from "../../components/reader/flow-data";
 import { layoutFlow } from "../../components/reader/flow-layout";
@@ -10,6 +11,7 @@ import { SkillList } from "../../components/reader/skill-list";
 import { SkillSwitcher } from "../../components/reader/skill-switcher";
 import { syntaxTokens } from "../../components/reader/syntax";
 import { buildDegradedResult } from "../../lib/analysis/degraded";
+import type { PartialAnalysis } from "../../lib/analysis/progress";
 import { canIssueAnalysisToken } from "../../lib/analysis/token";
 import type { repositoryAnalyses } from "../../lib/db/results";
 import type { SkillSummary } from "../../lib/discover";
@@ -228,7 +230,7 @@ describe("M3 reader", () => {
     const degradedHtml = renderToStaticMarkup(createElement(ResultWorkspace, { result: resultForReader(degraded) }));
     expect(degradedHtml).toContain("<h2>文档章节大纲</h2>");
     expect(degradedHtml).not.toContain("执行流程（AI 总结）");
-    expect(degradedHtml).toContain('class="overview-single"');
+    expect(degradedHtml).toContain('class="pane-section overview-description"');
     expect(degradedHtml.match(/>功能说明</g)).toHaveLength(1);
     expect(degradedHtml).not.toMatch(/>用途<|>何时触发</);
 
@@ -251,14 +253,15 @@ describe("M3 reader", () => {
       },
     };
     const analyzedHtml = renderToStaticMarkup(createElement(ResultWorkspace, { result: resultForReader(analyzed) }));
-    expect(analyzedHtml).toContain('class="overview-two"');
+    expect(analyzedHtml).toContain('class="desk"');
     expect(analyzedHtml).toContain(">用途<");
     expect(analyzedHtml).toContain(">何时触发<");
     expect(analyzedHtml).not.toContain(">功能说明<");
     expect(analyzedHtml).toContain("<h2>执行流程（AI 总结）</h2>");
     expect(analyzedHtml).toContain("拿到文件后先检查是否为扫描件，再生成汇总报告。");
     expect(analyzedHtml).toContain("先检查输入文件：如果是扫描件就先跑 OCR；否则直接提取正文。");
-    const textSection = analyzedHtml.split('aria-label="执行流程（AI 总结）"')[1]?.split("</section>")[0] ?? "";
+    expect(analyzedHtml).toContain('<details class="text-flow result-strip"');
+    const textSection = analyzedHtml.split('<section class="text-flow result-strip"')[1]?.split("</section>")[0] ?? "";
     expect(textSection).not.toContain("<button");
 
     const legacy = resultForReader({ ...analyzed, graph: { ...analyzed.graph, plainFlow: null } });
@@ -280,14 +283,13 @@ describe("M3 reader", () => {
     const html = renderToStaticMarkup(createElement(ResultWorkspace, { result: reader }));
 
     expect(reader.graph.files.map(({ estimatedTokens }) => estimatedTokens)).toEqual([2002, null]);
-    expect(html).toContain('aria-label="Skill 概览"');
-    expect(html).toContain(">概览</h2>");
-    expect(html).toContain("激活≥ 约 2k tokens");
+    expect(html).toContain('aria-label="技能概览"');
+    expect(html).toContain('aria-label="收起技能概览"');
+    expect(html).toContain("激活 ≥ 约 2k tokens");
     expect(html).toContain('class="entry-weight entry-weight-medium">适中');
-    expect(html).toContain("磁盘 6.9 KB · 2 个文件");
-    const controls = html.match(/aria-expanded="false" aria-controls="([^"]+)">体量明细/);
-    expect(controls).not.toBeNull();
-    expect(html).toContain(`class="footprint-details" id="${controls?.[1]}" hidden=""`);
+    expect(html).toContain("2 个文件 · 6.9 KB");
+    expect(html).toContain('<details class="footprint-details"><summary>体量明细</summary>');
+    expect(html).toContain('<ul class="file-list">');
     expect(html).toContain('scope="row">常驻');
     expect(html).toContain('scope="row">激活');
     expect(html).toContain('scope="row">引用上限');
@@ -313,7 +315,9 @@ describe("M3 reader", () => {
       { id: "checklist", lang: "zh-CN", pipelineVersion: "3", createdAt: new Date(), updatedAt: new Date(), durationMs: 0 });
     const reader = resultForReader(analyzed, fs);
     const html = renderToStaticMarkup(createElement(ResultWorkspace, { result: reader }));
+    expect(html).toContain('<details class="pane-section running-notes" open="">');
     expect(html).toContain("<h3>使用前准备</h3>");
+    expect(html).toContain("<h3>风险标签</h3>");
     expect(html).not.toContain("依赖与工具");
     expect(html).toContain('<div class="prerequisite-item muted">');
     expect(html).toContain(">Shell</span>");
@@ -330,3 +334,67 @@ describe("M3 reader", () => {
   });
 });
 
+
+
+describe("AnalysisTracker", () => {
+  const tracker = (props: Partial<Parameters<typeof AnalysisTracker>[0]> = {}) =>
+    renderToStaticMarkup(createElement(AnalysisTracker, { progress: {}, language: "zh-CN", ...props }));
+
+  test("renders all eight stages and leaves them pending until explicit start", () => {
+    const html = tracker({ ready: true, children: createElement("button", null, "开始解析") });
+    expect(html.match(/<li class="wait"/g)).toHaveLength(8);
+    expect(html).toContain("待解析");
+    expect(html).toContain("开始解析");
+    expect(html).toContain('aria-valuenow="0"');
+    expect(html).toContain('class="number" aria-hidden="true">00<small>/ 08</small>');
+    expect(html).not.toContain('aria-current="step"');
+  });
+
+  test("uses queued, joined, running and completed status from job progress", () => {
+    const queued = tracker({ language: "en", progress: { queued: { stage: "queued", status: "queued" } } });
+    expect(queued).toContain("Queued");
+    expect(queued).toContain('class="number" aria-hidden="true">00<small>/ 08</small>');
+    const progress = {
+      structure: { stage: "structure", status: "done", detail: { files: 3, references: 1, scripts: 1 } },
+      llm: { stage: "llm", status: "running", progress: { done: 1, total: 2 } },
+    } as const;
+    const html = tracker({ progress, attached: true });
+    expect(html).toContain("正在解析中，已为你接入进度");
+    expect(html).toContain('aria-valuenow="5"');
+    expect(html).toContain("3 个文件 · 1 个引用文档 · 1 个脚本");
+    expect(html).toMatch(/<li class="now" aria-current="step">.*AI 理解流程.*1\/2/);
+    const complete = tracker({ complete: true, degraded: true, progress: {
+      structure: progress.structure, graph: { stage: "graph", status: "done" },
+    } });
+    expect(complete).toContain("AI 解析失败，已为你展示基础结构");
+    expect(complete).toContain('aria-valuenow="8"');
+    expect(complete.match(/已跳过/g)).toHaveLength(2);
+    expect(complete).not.toContain('aria-current="step"');
+  });
+});
+
+describe("PartialView", () => {
+  test("shows the waiting state or a file selector and escaped entry-only source", () => {
+    const waiting = renderToStaticMarkup(createElement(PartialView));
+    expect(waiting).toContain("等待源文件");
+    expect(waiting).toContain("读取源文件后，这里将显示文档内容。");
+    expect(waiting).not.toContain("<select");
+
+    const partial: PartialAnalysis = {
+      overview: { name: "Demo", description: "" },
+      entry: { path: "SKILL.md", content: "# <em>Read the entry</em>\r\nSecond line", truncated: true },
+      files: [
+        { path: "SKILL.md", category: "entry", size: 42, lines: 2, referenced: false, truncated: true },
+        { path: "scripts/tool.py", category: "script", size: 90, lines: 8, referenced: true, truncated: false },
+      ],
+    };
+    const html = renderToStaticMarkup(createElement(PartialView, { partial, language: "en" }));
+    expect(html).toContain(">2 files<");
+    expect(html).toContain('<option value="SKILL.md" selected="">SKILL.md</option>');
+    expect(html).toContain('<option value="scripts/tool.py">scripts/tool.py</option>');
+    expect(html).toContain('class="syntax-heading"># &lt;em&gt;Read the entry&lt;/em&gt;');
+    expect(html).toContain(">02</span>");
+    expect(html).toContain("The full source will be available after analysis.");
+    expect(html).not.toContain("<em>");
+  });
+});

@@ -34,13 +34,13 @@ for (const [path, lang] of [["/", "zh-CN"], ["/en", "en"]]) {
   test(`serves complete ${lang} landing page with JavaScript disabled`, async ({ page }) => {
     expect((await page.goto(path))?.status()).toBe(200);
     await checkBasePage(page, lang);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Skill Reader/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(lang === "en" ? "Analyze an Agent Skill" : "解读 Agent Skill");
     await expect(page).toHaveTitle(lang === "en" ? /Understand Any Agent Skill/ : /一键看懂 Agent Skill/);
     await expect(page.locator('script[type="application/ld+json"]')).toHaveCount(0);
     await expect(page.locator('footer a[href="/sitemap.xml"]')).toHaveCount(0);
     await expect(page.getByRole("region", { name: lang === "en" ? "Recent analyses" : "最近解析" })).toHaveCount(0);
     const switcher = page.getByRole("group", { name: "切换语言 / Switch language" });
-    await expect(switcher.locator("summary")).toHaveText(lang === "en" ? "English" : "简体中文");
+    await expect(switcher.locator("summary")).toHaveAccessibleName(lang === "en" ? "Switch language" : "切换语言");
     const targetOption = switcher.getByRole("link", { name: lang === "en" ? "简体中文" : "English" });
     await expect(targetOption).toBeHidden();
     await switcher.locator("summary").click();
@@ -119,7 +119,9 @@ test("blocks crawlers, seeds a reusable result, and verifies public entry points
 
   await page.goto("/");
   await expect(page.getByRole("region", { name: "最近解析" })).toHaveCount(0);
-  await expect(page.locator(`a[href="${skill}"]`)).toBeVisible();
+  const examples = page.getByRole("region", { name: "示例解析" });
+  await expect(examples.locator(`a[href="${skill}"]`)).toBeVisible();
+  await expect(page.getByRole("link", { name: "用示例试一试" })).toHaveAttribute("href", skill);
   await expect(page.locator(`a[href="${hidden}"]`)).toHaveCount(0);
   await expect(page.locator(`a[href="${unfeatured}"]`)).toHaveCount(0);
 
@@ -138,7 +140,8 @@ test("blocks crawlers, seeds a reusable result, and verifies public entry points
     await switcher.locator("summary").click();
     await expect(switcher.getByRole("link", { name: /Degraded.*已解析/ })).toHaveAttribute("rel", "nofollow");
     await expect(switcher.locator(`a[href="${pending}"]`)).toHaveCount(0);
-    const bottom = tab.locator("section.result-metadata").filter({ has: tab.getByRole("heading", { name: "同仓库的其它 skill" }) });
+    const bottom = tab.locator("details.result-metadata").filter({ has: tab.getByRole("heading", { name: "同仓库的其它 skill" }) });
+    await bottom.locator("summary").click();
     await expect(bottom.getByRole("link")).toHaveCount(1);
     await expect(bottom.getByRole("link", { name: "Unfeatured" })).toHaveAttribute("href", unfeatured);
   } finally {
@@ -152,9 +155,13 @@ test("blocks crawlers, seeds a reusable result, and verifies public entry points
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "index, follow");
   await expect(page.locator('script[type="application/ld+json"]')).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: "面包屑导航" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Skill 概览" })).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "技能概览" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "执行流程（AI 总结）" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "文件结构" })).toBeVisible();
+  await expect(page.locator(".file-list").getByRole("link", { name: "SKILL.md" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "文件结构" })).toHaveCount(0);
+  const report = page.locator("#foot").getByRole("link", { name: "Bug Report" });
+  await expect(report).toHaveAttribute("href", "https://github.com/GlennHuu/skill-reader/issues/new");
+  await expect(report).toHaveAttribute("rel", "noopener noreferrer nofollow");
   const switcher = page.locator(".skill-switch");
   await switcher.locator("summary").click();
   await expect(switcher.getByRole("link", { name: /Text Reader.*未解析/ })).toHaveAttribute("rel", "nofollow");
@@ -163,7 +170,7 @@ test("blocks crawlers, seeds a reusable result, and verifies public entry points
   expect(html).not.toContain("M4_SEO_FIXTURE");
   expect(html).not.toMatch(/href=['"]https:\/\/spam\.example/);
   for (const link of await page.locator('a[href^="https://"]').all()) {
-    await expect(link).toHaveAttribute("href", /^https:\/\/github\.com\/ExampleOrg\/SeoFixture\//);
+    await expect(link).toHaveAttribute("href", /^https:\/\/github\.com\/(?:ExampleOrg\/SeoFixture|GlennHuu\/skill-reader)\//);
     await expect(link).toHaveAttribute("rel", "noopener noreferrer nofollow");
   }
 

@@ -7,15 +7,14 @@ import { AnalyzingPage, ResolvedSkillList } from "@/components/reader/analyzing-
 import { analyzingTitle, CrawlerAnalysisNotice } from "@/components/reader/analyzing-frame";
 import { CopyLink } from "@/components/reader/copy";
 import { resultForReader } from "@/components/reader/data";
-import { fileCategories } from "@/components/reader/file-tree";
 import { Icon } from "@/components/reader/icon";
 import { ResultWorkspace } from "@/components/reader/result";
-import { githubSource, GitHubLink, ReaderShell } from "@/components/reader/shell";
+import { githubSource, GitHubLink, ReaderPath, ReaderShell } from "@/components/reader/shell";
 import { SkillSwitcher } from "@/components/reader/skill-switcher";
-import { formatBytes, formatTokens } from "@/lib/analysis/metrics";
 import { canIssueAnalysisToken, isCrawler, issueAnalysisToken } from "@/lib/analysis/token";
 import { hasOtherCommit, loadSavedFiles, repositoryAnalyses } from "@/lib/db/results";
 import { discoverSiblingSkills, summarizeSkills } from "@/lib/discover/summaries";
+import { normalizeContentLanguage } from "@/lib/lang";
 import { GitHubClient } from "@/lib/github/client";
 import { treeUrl, type TreeParams } from "@/lib/routing/paths";
 import type { MirrorTarget } from "@/lib/routing/resolution";
@@ -78,7 +77,6 @@ export default async function TreePage(props: Props) {
   const result = entry.row.result!;
   const savedFiles = loadSavedFiles(result.analysisId);
   const readerResult = resultForReader(result, savedFiles);
-  const { footprint } = readerResult.metrics;
   const { source, meta, graph } = result;
   const name = skillDisplayName(result);
   const target = { owner: source.owner, repo: source.repo, commitSha: source.canonicalCommitSha, skillPath: source.skillPath };
@@ -99,62 +97,51 @@ export default async function TreePage(props: Props) {
     siblingPaths.add(row.skillPath);
     return true;
   });
-  return <ReaderShell repository={source} name={name} title={<section className="reader-card title-card">
-    <div className="title-row">
-      <div className="title-origin">
-        <h1>{name}</h1>
-        <div className="title-meta mono"><span>{source.owner}/{source.repo} @{source.canonicalCommitSha.slice(0, 7)}</span>
-          {meta.llmModel !== "none" && <><span aria-hidden="true">·</span><span>{meta.llmModel}</span></>}
-          <span aria-hidden="true">·</span><span>流水线 {meta.pipelineVersion}</span><span aria-hidden="true">·</span>
-          <time dateTime={meta.updatedAt}>{meta.updatedAt.slice(0, 10)}</time></div>
+  const llmFailed = graph.warnings.some(({ code }) => code === "LLM_TIMEOUT" || code === "LLM_EXTRACTION_FAILED");
+  const language = normalizeContentLanguage(meta.lang);
+  const notice = <p className="result-status">
+    <Icon name={llmFailed ? "warning" : "info"} />
+    {llmFailed ? "AI 解析失败，已为你展示基础结构" : "基础结构视图（未启用 AI 解析）"}
+  </p>;
+  return <ReaderShell page="result" language={language}>
+    <div className="results studio" lang="zh-CN">
+      <ReaderPath repository={source} path={source.skillPath} version={`@${source.canonicalCommitSha.slice(0, 7)}`} versionLast>
+        {unchanged && <span>此版本内容自 commit <code>{source.canonicalCommitSha.slice(0, 7)}</code> 起未变化</span>}
+        {newer && <a href={treeUrl(source.owner, source.repo, newer.canonicalCommitSha, source.skillPath)}>有更新版本 →</a>}
+      </ReaderPath>
+      <div className="page-head">
+        <h1 lang={language}>{name}</h1>
+        <div className="page-actions">
+          <SkillSwitcher key={result.analysisId} items={switcherItems} repository={repository}
+            commitSha={source.canonicalCommitSha} currentSkillPath={source.skillPath} canAnalyze={!crawler && canIssueAnalysisToken()} />
+          <CopyLink path={result.canonicalUrl} language={language} />
+          <GitHubLink href={githubSource(source, "tree", source.canonicalCommitSha, source.skillPath)} language={language} />
+        </div>
       </div>
-      <div className="title-actions">
-        <CopyLink path={result.canonicalUrl} />
-        <GitHubLink href={githubSource(source, "tree", source.canonicalCommitSha, source.skillPath)} />
-      </div>
+      {(meta.degraded || llmFailed) && <div className="result-notice">
+        {crawler ? notice : <AnalysisAction target={target} token={issueAnalysisToken(target)}>{notice}</AnalysisAction>}
+      </div>}
+      <ResultWorkspace key={result.analysisId} result={readerResult} />
+      {versions.length > 1 && <details className="result-strip result-metadata">
+        <summary><h2>版本</h2></summary>
+        <ul>{versions.map((row) => <li key={row.id}>
+          {row.id === result.analysisId ? <span className="mono">{row.canonicalCommitSha.slice(0, 7)} · 当前版本</span> :
+            <a className="mono" href={treeUrl(row.owner, row.repo, row.canonicalCommitSha, row.skillPath)}>{row.canonicalCommitSha.slice(0, 7)}</a>}
+        </li>)}</ul>
+      </details>}
+      {siblings.length > 0 && <details className="result-strip result-metadata">
+        <summary><h2>同仓库的其它 skill</h2></summary>
+        <ul>{siblings.map((row) => <li key={row.id}>
+          <a href={treeUrl(row.owner, row.repo, row.canonicalCommitSha, row.skillPath)}>
+            {cleanText(row.skillName, 64) || "Agent Skill"}
+          </a>
+          <small className="mono"> {row.skillPath || "仓库根目录"}</small>
+        </li>)}</ul>
+      </details>}
+      <footer className="result-attribution">
+        <p>{meta.degraded ? "基础结构视图" : "由 AI 根据原文生成，点击任意内容可核对原文依据"}</p>
+        <p>{meta.llmModel !== "none" && <>{meta.llmModel} · </>}流水线 {meta.pipelineVersion}</p>
+      </footer>
     </div>
-    {meta.degraded && !crawler && <div className="title-retry">
-      <AnalysisAction target={target} token={issueAnalysisToken(target)} />
-    </div>}
-    {switcherItems.length > 1 && <SkillSwitcher key={result.analysisId} items={switcherItems} repository={repository}
-      commitSha={source.canonicalCommitSha} currentSkillPath={source.skillPath} canAnalyze={!crawler && canIssueAnalysisToken()} />}
-    {meta.degraded && <p className="title-note"><Icon name="info" />基础结构视图（未启用 AI 解析）</p>}
-    {graph.warnings.some(({ code }) => code === "LLM_TIMEOUT" || code === "LLM_EXTRACTION_FAILED") &&
-      <p className="title-note"><Icon name="warning" />AI 解析失败，已为你展示基础结构</p>}
-    {unchanged && <p className="title-note">此版本内容自 commit <code>{source.canonicalCommitSha.slice(0, 7)}</code> 起未变化</p>}
-    {newer && <a className="github-link" href={treeUrl(source.owner, source.repo, newer.canonicalCommitSha, source.skillPath)}>有更新版本 →</a>}
-  </section>}>
-    <ResultWorkspace key={result.analysisId} result={readerResult} />
-    <section className="reader-card padded result-metadata">
-      <h2>文件结构</h2>
-      <p className="file-structure-summary">共 {footprint.disk.fileCount} 个文件 · 总计 {formatBytes(footprint.disk.totalBytes)}</p>
-      <ul>{readerResult.graph.files.map((file) => <li key={file.path}>
-        <a className="mono" href={githubSource(source, "blob", source.canonicalCommitSha, [source.skillPath, file.path].filter(Boolean).join("/"))}
-          target="_blank" rel="noopener noreferrer nofollow">{file.path}</a>
-        <small> · {fileCategories[file.category]} · {formatBytes(file.size)}
-          {file.lines !== null && ` · ${file.lines} 行`}
-          {file.estimatedTokens !== null && ` · ${formatTokens(file.estimatedTokens, { truncated: file.truncated })} tokens`}
-          {file.referenced && " · 已引用"}
-        </small>
-      </li>)}</ul>
-    </section>
-    {versions.length > 1 && <section className="reader-card padded result-metadata">
-      <h2>版本</h2><ul>{versions.map((row) => <li key={row.id}>
-        {row.id === result.analysisId ? <span className="mono">{row.canonicalCommitSha.slice(0, 7)} · 当前版本</span> :
-          <a className="mono" href={treeUrl(row.owner, row.repo, row.canonicalCommitSha, row.skillPath)}>{row.canonicalCommitSha.slice(0, 7)}</a>}
-      </li>)}</ul>
-    </section>}
-    {siblings.length > 0 && <section className="reader-card padded result-metadata">
-      <h2>同仓库的其它 skill</h2><ul>{siblings.map((row) => <li key={row.id}>
-        <a href={treeUrl(row.owner, row.repo, row.canonicalCommitSha, row.skillPath)}>
-          {cleanText(row.skillName, 64) || "Agent Skill"}
-        </a>
-        <small className="mono"> {row.skillPath || "仓库根目录"}</small>
-      </li>)}</ul>
-    </section>}
-    <footer className="muted">
-      <p>{meta.degraded ? "基础结构视图" : "由 AI 根据原文生成，点击任意内容可核对原文依据"}</p>
-      <p>{meta.llmModel} · 流水线 {meta.pipelineVersion}</p>
-    </footer>
   </ReaderShell>;
 }

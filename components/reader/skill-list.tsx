@@ -26,7 +26,7 @@ export function SkillList({ items, repository, commitSha, canAnalyze, language =
     <label className="skill-search"><Icon name="search" /><span className="sr-only">{en ? "Search Skills" : "搜索 Skill"}</span>
       <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={en ? "Search by name or description" : "搜索名称或描述"} type="search" />
     </label>
-    <div className="skill-grid">
+    <ul className="skill-grid">
       {shown.map((item) => {
         const finished = item.status === "done";
         const running = item.status === "running";
@@ -43,17 +43,17 @@ export function SkillList({ items, repository, commitSha, canAnalyze, language =
             {item.fileCount >= 0 && <span>{item.fileCount} {en ? "files" : "个文件"}</span>}</div>
         </>;
         const key = `${item.skillPath}\0${item.treeSha}`;
-        if (!href) return <article key={key} className="reader-card skill-card">{content}</article>;
-        if (finished) return <a key={key} href={href} className="reader-card skill-card"
-          rel={item.degraded ? "nofollow" : undefined} onClick={clearInApp}>{content}</a>;
-        return <Link key={key} href={href} prefetch={false} className="reader-card skill-card" rel="nofollow"
+        if (!href) return <li key={key}><article className="reader-card skill-card">{content}</article></li>;
+        if (finished) return <li key={key}><a href={href} className="reader-card skill-card"
+          rel={item.degraded ? "nofollow" : undefined} onClick={clearInApp}>{content}</a></li>;
+        return <li key={key}><Link href={href} prefetch={false} className="reader-card skill-card" rel="nofollow"
           onNavigate={(event) => {
             if (!commitSha || !canAnalyze) return;
             event.preventDefault();
             navigate(href, { ...repository, kind: "tree", segments: [commitSha, ...item.skillPath.split("/").filter(Boolean)] });
-          }}>{content}</Link>;
+          }}>{content}</Link></li>;
       })}
-    </div>
+    </ul>
     {!shown.length && <p className="muted" role="status">{en ? "No Skills match your search." : "没有符合搜索条件的 Skill。"}</p>}
     {preview}
   </>;

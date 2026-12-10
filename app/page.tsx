@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 import { Home } from "@/components/reader/home";
-import { homeCopy } from "@/components/reader/home-copy";
+import { homeCopy } from "@/components/reader/home-copywriting";
 
 export const revalidate = 3600;
 

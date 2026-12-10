@@ -10,9 +10,8 @@ const newSkill = `${example}/tree/${changed}/${directory}`;
 
 test("validates the homepage form and switches languages", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1, name: "Skill Reader" })).toBeVisible();
-  await expect(page.getByText("Agent Skill Analyzer")).toBeVisible();
-  const submit = page.getByRole("button", { name: "分析 Skill 链接" });
+  await expect(page.getByRole("heading", { level: 1, name: "解读 Agent Skill" })).toBeVisible();
+  const submit = page.getByRole("button", { name: "开始解析" });
   await submit.click();
   await expect(page.getByRole("main").getByRole("alert")).toHaveText("请输入一个 GitHub 仓库或 Skill 链接");
   await page.getByRole("textbox").fill("https://example.com/owner/repo");
@@ -20,18 +19,21 @@ test("validates the homepage form and switches languages", async ({ page }) => {
   await expect(page.getByRole("main").getByRole("alert")).toHaveText("这不像一个 GitHub 仓库链接");
   const switcher = page.getByRole("group", { name: "切换语言 / Switch language" });
   const trigger = switcher.locator("summary");
-  await expect(trigger).toHaveText("简体中文");
+  await expect(trigger).toHaveAccessibleName("切换语言");
   await expect(switcher.getByRole("link", { name: "English" })).toBeHidden();
   await trigger.click();
   await expect(switcher.getByRole("link", { name: "简体中文" })).toHaveAttribute("aria-current", "page");
   await expect(switcher.getByRole("link", { name: "English" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(switcher.getByRole("link", { name: "English" })).toBeHidden();
-  await trigger.click();
-  await switcher.getByRole("link", { name: "English" }).click();
-  await expect(page.getByText("Understand any Agent Skill from a single link.")).toBeVisible();
-  await expect(switcher.locator("summary")).toHaveText("English");
-
+  await expect(trigger).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(switcher.getByRole("link", { name: "简体中文" })).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(switcher.getByRole("link", { name: "English" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { level: 1, name: "Analyze an Agent Skill" })).toBeVisible();
+  await expect(switcher.locator("summary")).toHaveAccessibleName("Switch language");
 });
 
 test("shows a localized notice and disables submit without JavaScript", async ({ browser, baseURL }) => {
@@ -39,8 +41,8 @@ test("shows a localized notice and disables submit without JavaScript", async ({
   try {
     const page = await context.newPage();
     for (const [path, notice, button] of [
-      ["/", "请启用 JavaScript 以解析 GitHub Skill 链接。", "分析 Skill 链接"],
-      ["/en", "Enable JavaScript to analyze a GitHub Skill URL.", "Analyze Skill link"],
+      ["/", "请启用 JavaScript 以解析 GitHub Skill 链接。", "开始解析"],
+      ["/en", "Enable JavaScript to analyze a GitHub Skill URL.", "Analyze"],
     ]) {
       expect((await page.goto(path))?.status()).toBe(200);
       await expect(page.getByText(notice)).toBeVisible();
@@ -77,10 +79,10 @@ test("resolves an English blob entry in place and replaces it with the canonical
   await page.route("**/api/resolve", async (route) => { await held; await route.continue(); });
   await page.goto("/en");
   await page.getByRole("textbox").fill("https://github.com" + mirror.slice("/github".length));
-  await page.getByRole("button", { name: "Analyze Skill link" }).click();
+  await page.getByRole("button", { name: "Analyze" }).click();
   await requested;
   await expect(page).toHaveURL(mirror);
-  await expect(page.getByRole("heading", { name: "Analyzing Skill" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Analyzing PDF Pack" })).toBeVisible();
   await expect(page.getByRole("link", { name: "View on GitHub" })).toHaveAttribute("href", /blob\/main\/Skills/);
   let analysisPosts = 0;
   page.on("request", (request) => {
@@ -103,13 +105,13 @@ test("resolves an English blob entry in place and replaces it with the canonical
 test("auto-analyzes a single root skill and lists a multi-skill repository", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("textbox").fill("exampleorg/rootskill");
-  await page.getByRole("button", { name: "分析 Skill 链接" }).click();
+  await page.getByRole("button", { name: "开始解析" }).click();
   await expect(page).toHaveURL(`/github/ExampleOrg/RootSkill/tree/${first}`);
   await expect(page.getByRole("heading", { level: 1, name: "Root Skill" })).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL("/");
   await page.getByRole("textbox").fill("exampleorg/skillbox");
-  await page.getByRole("button", { name: "分析 Skill 链接" }).click();
+  await page.getByRole("button", { name: "开始解析" }).click();
   await expect(page).toHaveURL(example);
   await expect(page.getByRole("link", { name: /Text Reader/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /OCR Add-on/ })).toBeVisible();
@@ -122,7 +124,7 @@ test("shows nearby directories and restores a missing or failed GitHub link on t
   ] as const) {
     await page.goto("/");
     await page.getByRole("textbox").fill(url);
-    await page.getByRole("button", { name: "分析 Skill 链接" }).click();
+    await page.getByRole("button", { name: "开始解析" }).click();
     if (missing) await expect(page.getByRole("link", { name: "Empty/Sub", exact: true })).toBeVisible();
     else {
       await expect(page.getByRole("main").getByRole("alert")).toContainText("找不到");
@@ -167,6 +169,8 @@ test("requires explicit action on direct visits and links flow, risks, and sourc
   const direct = `${example}/tree/${first}/Skills/PDF%20Pack/Nested`;
   await page.goto(direct);
   await expect(page.getByRole("button", { name: "开始解析" })).toBeVisible();
+  await expect(page.locator(".pipeline li.wait")).toHaveCount(8);
+  await expect(page.locator(".run-status")).toContainText("待解析");
   expect((await request.get(direct)).status()).toBe(200);
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex");
   const invalid = await request.post("/api/analyses", { data: {
@@ -183,9 +187,10 @@ test("requires explicit action on direct visits and links flow, risks, and sourc
   const held = new Promise<void>((resolve) => { release = resolve; });
   await page.route("**/api/resolve", async (route) => { await held; await route.continue(); }, { times: 1 });
   const analysis = page.waitForResponse((response) => response.url().endsWith("/api/analyses") && response.request().method() === "POST");
-  await page.getByRole("button", { name: "分析 Skill 链接" }).click();
+  await page.getByRole("button", { name: "开始解析" }).click();
   await expect(page).toHaveURL(`${example}/tree/main/${directory}`);
-  await expect(page.getByRole("heading", { level: 1, name: "正在解析" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "正在解析 PDF Pack" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "GitHub 源目录" })).toHaveAttribute("href", /github.com\/ExampleOrg\/SkillBox\/tree\/main\/Skills/);
   release();
   const finished = await analysis;
   expect(finished.status()).toBe(200);
@@ -202,16 +207,22 @@ test("requires explicit action on direct visits and links flow, risks, and sourc
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex");
   expect(await (await request.get(skill)).text()).not.toContain("ORIGINAL_FILE_API_ONLY_LINE");
 
-  const flow = page.getByRole("region", { name: "流程与分支图" });
-  const evidence = page.getByRole("region", { name: "原文依据" });
-  await flow.getByRole("button", { name: /Read PDF/ }).click();
-  await expect(flow.getByRole("button", { name: /Read PDF/ })).toHaveClass(/node-selected/);
+  const flow = page.getByRole("region", { name: "执行流程" });
+  const evidence = page.getByRole("complementary", { name: "原文依据" });
+  const overview = page.getByRole("complementary", { name: "技能概览" });
+  await expect(overview).toBeVisible();
+  const firstStep = flow.getByRole("button", { name: /Read PDF/ });
+  await expect(firstStep).toHaveClass(/picked/);
+  await page.keyboard.press("Escape");
+  await expect(firstStep).not.toHaveClass(/picked/);
+  await firstStep.click();
+  await expect(firstStep).toHaveClass(/picked/);
   await expect(evidence.locator('[data-line="6"][data-highlighted="true"]')).toContainText("# Read PDF");
   await evidence.getByRole("button", { name: "下一条依据" }).click();
   await expect(evidence.locator('[data-line="7"][data-highlighted="true"]')).toContainText("If a report is scanned");
 
   await page.getByRole("button", { name: "删除文件" }).click();
-  await expect(evidence.getByRole("combobox", { name: "选择文件" })).toHaveValue("scripts/fill.py");
+  await expect(evidence.getByRole("combobox", { name: "源文件" })).toHaveValue("scripts/fill.py");
   await expect(evidence.locator('[data-line="3"][data-highlighted="true"]')).toContainText("shutil.rmtree");
   await expect(evidence.getByRole("link", { name: "在 GitHub 查看" })).toHaveAttribute("href", /\/scripts\/fill\.py#L3$/);
   await evidence.getByRole("combobox").selectOption("SKILL.md");
@@ -227,9 +238,11 @@ test("requires explicit action on direct visits and links flow, risks, and sourc
   await flow.getByRole("button", { name: "展开或折叠全部子流程" }).click();
   await expect(subflow).toHaveAttribute("aria-expanded", "false");
 
-  await page.getByRole("button", { name: "收起" }).click();
-  await page.reload();
-  await expect(page.getByRole("button", { name: "展开", exact: true })).toHaveAttribute("aria-expanded", "false");
+  await overview.getByRole("button", { name: "收起技能概览" }).press("Enter");
+  await expect(page.locator(".desk")).toHaveClass(/left-folded/);
+  await expect(overview).toHaveCSS("width", "46px");
+  await overview.getByRole("button", { name: "展开技能概览" }).press("Enter");
+  await expect(page.locator(".desk")).not.toHaveClass(/left-folded/);
   const file = await request.get(`/api/analyses/${analysisId}/files`, { params: { path: "scripts/fill.py" } });
   expect((await file.json()).content).toContain("ORIGINAL_FILE_API_ONLY_LINE");
   expect((await (await request.get(`/api/analyses/${analysisId}`)).json()).meta).toMatchObject({ degraded: true, lang: "zh-CN" });

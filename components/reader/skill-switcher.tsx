@@ -49,7 +49,7 @@ export function SkillSwitcher({ items, repository, commitSha, currentSkillPath, 
       const root = event.currentTarget;
       if (root.open && event.relatedTarget instanceof Node && !root.contains(event.relatedTarget)) root.open = false;
     }}>
-      <summary className="skill-switch-trigger" ref={summary}>
+      <summary className="btn light skill-switch-trigger" ref={summary}>
         <span>切换同仓库 Skill（共 {items.length} 个）</span><Icon name="down" className="skill-switch-caret" />
       </summary>
       <div className="skill-switch-panel">

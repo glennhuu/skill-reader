@@ -16,6 +16,8 @@ test("streams a live analysis, renders its evidence and reuses a successful resu
   expect(job.status).toBe("running");
   expect(job.canonicalUrl).toBe(path(first));
 
+  await expect(page.locator(".run-status")).toContainText("实时解析进度");
+  await expect(page.locator(".pipeline li")).toHaveCount(8);
   const events = await request.get("/api/analyses/" + job.analysisId + "/events");
   expect(events.headers()["content-type"]).toContain("text/event-stream");
   const sse = await events.text();
@@ -24,15 +26,15 @@ test("streams a live analysis, renders its evidence and reuses a successful resu
   await expect(page.getByText("基础结构视图（未启用 AI 解析）")).toHaveCount(0);
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "index, follow");
   await expect(page.getByRole("heading", { name: "执行流程（AI 总结）" })).toBeVisible();
-  const flow = page.getByRole("region", { name: "流程与分支图" });
-  const evidence = page.getByRole("region", { name: "原文依据" });
+  const flow = page.getByRole("region", { name: "执行流程" });
+  const evidence = page.getByRole("complementary", { name: "原文依据" });
   await flow.getByRole("button", { name: /如果已扫描/ }).click();
   await expect(evidence.locator('[data-line="7"][data-highlighted="true"]')).toContainText("If a report is scanned");
   await expect(flow.getByRole("button", { name: /询问用户确认 未验证/ })).toBeVisible();
   await expect(flow.getByRole("button", { name: /填写表单 scripts\/fill.py/ })).toBeVisible();
   await flow.getByRole("button", { name: "展开表单指南", exact: true }).click();
   await flow.getByRole("button", { name: "准备字段" }).click();
-  await expect(evidence.getByRole("combobox", { name: "选择文件" })).toHaveValue("references/forms.md");
+  await expect(evidence.getByRole("combobox", { name: "源文件" })).toHaveValue("references/forms.md");
 
   expect((await request.get(path(second), { maxRedirects: 0 })).status()).toBe(307);
   const duplicate = await request.get(path(second), { maxRedirects: 0 });
