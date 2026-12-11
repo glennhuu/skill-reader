@@ -165,7 +165,7 @@ function Overview({ result, selected, activePath, select, chooseFile, m, locale 
 }
 
 const mobileQuery = "(max-width: 760px)";
-const defaultPanes = { desktop: { left: true, right: true }, mobile: { left: false, right: false } };
+const defaultPanes = { desktop: { left: true, right: false }, mobile: { left: false, right: false } };
 
 function subscribeToMobile(change: () => void) {
   const media = window.matchMedia(mobileQuery);
@@ -313,7 +313,7 @@ export function ResultWorkspace({ result, locale = "en" }: { result: ReaderResul
           chooseFile={(path) => chooseFile(path, false)} locale={locale} />
       </SidePane>
     </div>
-    <details className="text-flow result-strip" aria-label={textFlowHeading}>
+    <details className="text-flow result-strip" aria-label={textFlowHeading} open={Boolean(plainFlow)}>
       <summary><h2>{textFlowHeading}</h2></summary>
       {textFlow}
     </details>
