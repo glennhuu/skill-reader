@@ -18,7 +18,7 @@ export function canonicalRepository(client: GitHubClient, input: Repository) {
     const data = await client.api<{ full_name: string; default_branch: string; private?: boolean }>(input);
     const [owner, repo] = data.full_name.split("/");
     if (data.private || !isRepositorySlug(owner) || !isRepositorySlug(repo)) {
-      throw new RequestError("GITHUB_NOT_FOUND", "仅支持 GitHub 公开仓库。", 404);
+      throw new RequestError("GITHUB_NOT_FOUND", "Only public GitHub repositories are supported.", 404);
     }
     return { owner, repo, defaultBranch: data.default_branch };
   });
@@ -28,7 +28,7 @@ export function resolveCommit(client: GitHubClient, repo: Repository, ref: strin
   if (fullSha.test(ref)) return Promise.resolve(ref.toLowerCase());
   return commits.get(JSON.stringify([client.cacheKey(repo), ref]), async () => {
     const data = await client.api<{ sha: string }>(repo, "/commits/" + encodeURIComponent(ref));
-    if (!fullSha.test(data.sha)) throw new RequestError("INVALID_COMMIT", "GitHub 返回了无效的提交编号。", 502);
+    if (!fullSha.test(data.sha)) throw new RequestError("INVALID_COMMIT", "GitHub returned an invalid commit SHA.", 502);
     return data.sha.toLowerCase();
   });
 }
@@ -50,7 +50,7 @@ function namedRefs(client: GitHubClient, repo: Repository) {
 export async function splitRef(client: GitHubClient, repo: Repository & { defaultBranch?: string }, segments: string[], kind: "tree" | "blob") {
   const [first, ...tail] = segments;
   if (!first || (kind === "blob" && tail.length === 0)) {
-    throw new RequestError("INVALID_REF", "链接缺少 GitHub 版本或文件。");
+    throw new RequestError("INVALID_REF", "The link is missing a GitHub version or file.");
   }
   if (first === "HEAD") {
     const ref = repo.defaultBranch ?? (await canonicalRepository(client, repo)).defaultBranch;
@@ -74,7 +74,7 @@ export async function normalizeGitHubTarget(client: GitHubClient, target: GitHub
   if (target.kind === "directory") {
     return { ...repo, commitSha: await resolveCommit(client, repo, repo.defaultBranch), path: target.path };
   }
-  if (!("segments" in target)) throw new RequestError("INVALID_REF", "链接缺少 GitHub 版本。");
+  if (!("segments" in target)) throw new RequestError("INVALID_REF", "The link is missing a GitHub version.");
   const { ref, path } = await splitRef(client, repo, target.segments, target.kind);
   return {
     ...repo,

@@ -16,31 +16,31 @@ const installer = /\b(?:pip3?\s+install|npm\s+(?:install|i|add)|pnpm\s+(?:add|in
 const script = /(?:^|[\s"'\x60/(])scripts\/[\w./-]+/i;
 
 const rules: Rule[] = [
-  { id: "delete-files", level: "high", label: "删除文件",
+  { id: "delete-files", level: "high", label: "Deletes files",
     pattern: /\brm\s+(?:-[a-z]*[rRf][a-z]*\s+|--recursive\b)|\b(?:shutil\.rmtree|os\.(?:remove|unlink)|Remove-Item|fs\.(?:rm|unlink)(?:Sync)?)\s*\(?/ },
-  { id: "sudo", level: "high", label: "提权执行", pattern: /(?:^|[\s;|&])sudo\b/ },
-  { id: "sensitive-paths", level: "high", label: "访问敏感凭据",
+  { id: "sudo", level: "high", label: "Runs with elevated privileges", pattern: /(?:^|[\s;|&])sudo\b/ },
+  { id: "sensitive-paths", level: "high", label: "Accesses sensitive credentials",
     pattern: /(?:~|\$HOME|\$\{HOME\})\/(?:\.ssh|\.aws)\b|(?:^|[\s/"'=])\.env\b(?!\.)/ },
-  { id: "pipe-to-shell", level: "high", label: "下载并执行代码",
+  { id: "pipe-to-shell", level: "high", label: "Downloads and executes code",
     pattern: /\b(?:curl|wget)\b.*\|\s*(?:sudo\s+)?(?:\S*\/)?(?:ba|z|fi)?sh\b/ },
-  { id: "dynamic-execution", level: "high", label: "动态执行代码", pattern: /\b(?:eval|exec)\s*\(|(?:^|[;&|]\s*)(?:eval|exec)\s+|\bInvoke-Expression\b/ },
-  { id: "upload", level: "high", label: "向外部发送数据",
+  { id: "dynamic-execution", level: "high", label: "Executes code dynamically", pattern: /\b(?:eval|exec)\s*\(|(?:^|[;&|]\s*)(?:eval|exec)\s+|\bInvoke-Expression\b/ },
+  { id: "upload", level: "high", label: "Sends data externally",
     pattern: /\bcurl\b.*(?:--upload-file|--form\b|--json\s|-T\s|-F\s|--data(?:-[a-z]+)?\s|-d\s)|\b(?:requests|httpx|axios)\.post\b.*(?:files\s*=|data\s*=|open\s*\(|body)|\bfetch\s*\(.*\bmethod\s*:\s*["'](?:POST|PUT|PATCH)["']/i },
-  { id: "local-script", level: "medium", label: "执行本地脚本", pattern: script },
-  { id: "write-files", level: "medium", label: "写入文件",
+  { id: "local-script", level: "medium", label: "Runs local scripts", pattern: script },
+  { id: "write-files", level: "medium", label: "Writes files",
     pattern: /\b(?:writeFile(?:Sync)?|write_text|write_bytes|Set-Content|Add-Content|Path\.touch)\s*\(?|\bopen\s*\(.*?,\s*["'][wax][bt+]*["']|(?:^|\s)>{1,2}\s*[^>=]/ },
-  { id: "network", level: "medium", label: "网络请求", pattern: network },
-  { id: "install", level: "medium", label: "需安装依赖", pattern: installer },
-  { id: "executable", level: "medium", label: "更改文件执行权限", pattern: /\bchmod\s+(?:[ugoa]*\+x|[0-7]{3,4})\b/ },
-  { id: "subprocess", level: "medium", label: "调用子进程",
+  { id: "network", level: "medium", label: "Makes network requests", pattern: network },
+  { id: "install", level: "medium", label: "Installs dependencies", pattern: installer },
+  { id: "executable", level: "medium", label: "Changes file execute permissions", pattern: /\bchmod\s+(?:[ugoa]*\+x|[0-7]{3,4})\b/ },
+  { id: "subprocess", level: "medium", label: "Spawns subprocesses",
     pattern: /\b(?:subprocess\.|child_process\b|os\.(?:system|popen)\s*\(|Start-Process\b|spawn(?:Sync)?\s*\()/ },
-  { id: "runtime", level: "info", label: "需要运行时",
+  { id: "runtime", level: "info", label: "Requires a runtime",
     pattern: /\b(?:python[23]?|node(?:\.js)?|ruby|libreoffice|powershell|pwsh|deno|bun)\b/i },
-  { id: "api-key", level: "info", label: "需要配置外部 API Key", pattern: credential },
+  { id: "api-key", level: "info", label: "Needs an external API key", pattern: credential },
 ];
 
-const networkCredentials: Rule = { id: "network-credentials", level: "high", label: "凭据与网络请求", pattern: credential };
-const allowedTools: Rule = { id: "allowed-tools", level: "info", label: "声明可用工具", pattern: /allowed-tools/ };
+const networkCredentials: Rule = { id: "network-credentials", level: "high", label: "Credentials with network requests", pattern: credential };
+const allowedTools: Rule = { id: "allowed-tools", level: "info", label: "Declares allowed tools", pattern: /allowed-tools/ };
 const uploadRule = rules.find(({ id }) => id === "upload")!;
 const localScriptRule = rules.find(({ id }) => id === "local-script")!;
 
@@ -124,7 +124,7 @@ export function scanRisk(fs: VirtualFS, structure: SkillStructure, entry: string
         }
       }
       if (hasNetwork && credential.test(group.text)) addHit(networkCredentials, hit());
-      for (const name of packageNames(group.text)) addItem(dependencies, name, "安装命令", hit());
+      for (const name of packageNames(group.text)) addItem(dependencies, name, "install command", hit());
       if (python) {
         const imports = group.text.match(/^from\s+([\w.]+)\s+import\b/)?.[1] ??
           group.text.match(/^import\s+([^#;]+)/)?.[1];
@@ -176,7 +176,7 @@ export function scanRisk(fs: VirtualFS, structure: SkillStructure, entry: string
   for (const ref of structure.referenceGraph) {
     if (filesByPath.get(ref.to)?.category !== "script") continue;
     const hit = at(ref.from, ref.line);
-    addItem(tools, ref.to, "引用的脚本", hit);
+    addItem(tools, ref.to, "referenced script", hit);
     if (ref.kind === "command" || script.test(hit.quote)) addHit(localScriptRule, hit);
   }
   const order: Record<Risk["level"], number> = { high: 0, medium: 1, info: 2 };

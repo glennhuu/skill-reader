@@ -2,6 +2,9 @@
 
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from "react";
 
+import { getMessages, t } from "@/lib/i18n";
+import type { UiLocale } from "@/lib/i18n/locale";
+
 import type { ReaderResult } from "./data";
 import { Icon } from "./icon";
 import { githubSource } from "./shell";
@@ -16,10 +19,12 @@ export type EvidenceSelection = {
 
 const lineHeight = 24;
 
-export function EvidencePanel({ result, selected, revision, filePath, open, chooseFile }: {
-  result: ReaderResult; selected: EvidenceSelection | null; revision: number; filePath?: string; open: boolean; chooseFile: (path: string) => void;
+export function EvidencePanel({ result, selected, revision, filePath, open, chooseFile, locale = "en" }: {
+  result: ReaderResult; selected: EvidenceSelection | null; revision: number; filePath?: string; open: boolean;
+  chooseFile: (path: string) => void; locale?: UiLocale;
 }) {
   const { graph, source, analysisId, updatedAt } = result;
+  const m = getMessages(locale);
   const [choice, setChoice] = useState({ revision, index: 0 });
   const [file, setFile] = useState<{ key: string; data: FileData } | null>(null);
   const [failedKey, setFailedKey] = useState<string>();
@@ -96,30 +101,30 @@ export function EvidencePanel({ result, selected, revision, filePath, open, choo
             {hit.file} · L{hit.startLine}{hit.endLine > hit.startLine ? `–${hit.endLine}` : ""}
           </button>
           {count > 1 && <div className="citations">
-            <button type="button" aria-label="上一条依据" className="tool-button" onClick={() => move(-1)}><Icon name="left" /></button>
-            <span>依据 [{index + 1}/{count}]</span>
-            <button type="button" aria-label="下一条依据" className="tool-button" onClick={() => move(1)}><Icon name="right" /></button>
+            <button type="button" aria-label={m.evidence.prev} className="tool-button" onClick={() => move(-1)}><Icon name="left" /></button>
+            <span>{t(m.evidence.index, { index: index + 1, count })}</span>
+            <button type="button" aria-label={m.evidence.next} className="tool-button" onClick={() => move(1)}><Icon name="right" /></button>
           </div>}
         </div>}
-        {!count && <p>此条目没有可定位的原文依据。</p>}
-      </> : <p>选择流程节点查看原文依据。</p>}
+        {!count && <p>{m.evidence.none}</p>}
+      </> : <p>{m.evidence.selectHint}</p>}
     </div>
     <div className="file-head">
-      <label htmlFor={fieldId}>源文件</label>
+      <label htmlFor={fieldId}>{m.evidence.sourceFile}</label>
       <select id={fieldId} value={path} onChange={(event) => chooseFile(event.currentTarget.value)}>
         {graph.files.map((item) => <option key={item.path} value={item.path}>{item.path}</option>)}
       </select>
       <a className="file-github" href={href} target="_blank" rel="noopener noreferrer nofollow"
-        aria-label="在 GitHub 查看" title="在 GitHub 查看"><Icon name="external" />{hit && `L${hit.startLine}`}</a>
+        aria-label={m.common.viewOnGitHub} title={m.common.viewOnGitHub}><Icon name="external" />{hit && `L${hit.startLine}`}</a>
     </div>
-    <div ref={viewer} className="file-lines" tabIndex={0} aria-label="文件原文"
+    <div ref={viewer} className="file-lines" tabIndex={0} aria-label={m.evidence.fileAria}
       style={{ "--source-line-height": `${lineHeight}px` } as CSSProperties}
       onScroll={(event) => setScroll(event.currentTarget.scrollTop)}>
-      {fileError ? <div className="code-message" role="alert">无法读取此文件。 <button type="button" onClick={() => {
+      {fileError ? <div className="code-message" role="alert">{m.evidence.loadFailed} <button type="button" onClick={() => {
         setFailedKey(undefined);
         setLoadKey((value) => value + 1);
-      }}>重试</button></div> : !activeFile ? <p className="code-message" role="status">正在读取原文…</p>
-        : activeFile.kind === "binary" ? <p className="code-message">此文件为二进制文件。</p>
+      }}>{m.common.retry}</button></div> : !activeFile ? <p className="code-message" role="status">{m.evidence.loading}</p>
+        : activeFile.kind === "binary" ? <p className="code-message">{m.evidence.binary}</p>
           : <div className="line-stack" style={{ paddingTop: first * lineHeight, paddingBottom: (lines.length - end) * lineHeight }}>
             {lines.slice(first, end).map((line, offset) => {
               const number = first + offset + 1;
@@ -128,7 +133,7 @@ export function EvidencePanel({ result, selected, revision, filePath, open, choo
             })}
           </div>}
     </div>
-    {activeFile?.truncated && <p className="code-note">仅显示文件的前 1 MB。</p>}
-    <noscript><p className="code-message">可在 GitHub 查看文件原文。</p></noscript>
+    {activeFile?.truncated && <p className="code-note">{m.evidence.truncated}</p>}
+    <noscript><p className="code-message">{m.evidence.noscript}</p></noscript>
   </>;
 }

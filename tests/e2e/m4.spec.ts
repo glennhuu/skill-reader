@@ -30,7 +30,7 @@ async function checkBasePage(page: Page, lang: string) {
   expect(await page.locator("a[href]").count()).toBeGreaterThan(0);
 }
 
-for (const [path, lang] of [["/", "zh-CN"], ["/en", "en"]]) {
+for (const [path, lang] of [["/", "en"], ["/zh-CN", "zh-CN"]]) {
   test(`serves complete ${lang} landing page with JavaScript disabled`, async ({ page }) => {
     expect((await page.goto(path))?.status()).toBe(200);
     await checkBasePage(page, lang);
@@ -46,7 +46,7 @@ for (const [path, lang] of [["/", "zh-CN"], ["/en", "en"]]) {
     await switcher.locator("summary").click();
     await expect(targetOption).toBeVisible();
     await targetOption.click();
-    await expect(page).toHaveURL(site + (lang === "en" ? "/" : "/en"));
+    await expect(page).toHaveURL(site + (lang === "en" ? "/zh-CN" : "/"));
   });
 }
 
@@ -61,7 +61,7 @@ test("blocks crawlers, seeds a reusable result, and verifies public entry points
       for (const path of [pending, repository, `${repository}/tree/main/Skills/Text`, `${repository}/blob/main/Skills/Text/SKILL.md`]) {
         expect((await tab.goto(path))?.status()).toBe(200);
         await expect(tab.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex");
-        await expect(tab.getByRole("button", { name: "开始解析" })).toHaveCount(0);
+        await expect(tab.getByRole("button", { name: "Start analysis" })).toHaveCount(0);
       }
       const denied = await crawler.request.post("/api/analyses", { headers: { origin: site, "user-agent": userAgent },
         data: { owner: "ExampleOrg", repo: "SeoFixture", commitSha: commit, skillPath: "Skills/Text" } });
@@ -119,9 +119,9 @@ test("blocks crawlers, seeds a reusable result, and verifies public entry points
 
   await page.goto("/");
   await expect(page.getByRole("region", { name: "最近解析" })).toHaveCount(0);
-  const examples = page.getByRole("region", { name: "示例解析" });
+  const examples = page.getByRole("region", { name: "Example analyses" });
   await expect(examples.locator(`a[href="${skill}"]`)).toBeVisible();
-  await expect(page.getByRole("link", { name: "用示例试一试" })).toHaveAttribute("href", skill);
+  await expect(page.getByRole("link", { name: "Try an example" })).toHaveAttribute("href", skill);
   await expect(page.locator(`a[href="${hidden}"]`)).toHaveCount(0);
   await expect(page.locator(`a[href="${unfeatured}"]`)).toHaveCount(0);
 
@@ -136,11 +136,11 @@ test("blocks crawlers, seeds a reusable result, and verifies public entry points
     const tab = await crawler.newPage();
     await tab.goto(skill);
     const switcher = tab.locator(".skill-switch");
-    await expect(switcher.locator("summary")).toHaveText("切换同仓库 Skill（共 3 个）");
+    await expect(switcher.locator("summary")).toHaveText("Switch Skill in this repository (3)");
     await switcher.locator("summary").click();
-    await expect(switcher.getByRole("link", { name: /Degraded.*已解析/ })).toHaveAttribute("rel", "nofollow");
+    await expect(switcher.getByRole("link", { name: /Degraded.*Analyzed/ })).toHaveAttribute("rel", "nofollow");
     await expect(switcher.locator(`a[href="${pending}"]`)).toHaveCount(0);
-    const bottom = tab.locator("details.result-metadata").filter({ has: tab.getByRole("heading", { name: "同仓库的其它 skill" }) });
+    const bottom = tab.locator("details.result-metadata").filter({ has: tab.getByRole("heading", { name: "Other skills in this repository" }) });
     await bottom.locator("summary").click();
     await expect(bottom.getByRole("link")).toHaveCount(1);
     await expect(bottom.getByRole("link", { name: "Unfeatured" })).toHaveAttribute("href", unfeatured);
@@ -154,9 +154,9 @@ test("blocks crawlers, seeds a reusable result, and verifies public entry points
   await checkBasePage(page, "en");
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "index, follow");
   await expect(page.locator('script[type="application/ld+json"]')).toHaveCount(0);
-  await expect(page.getByRole("navigation", { name: "面包屑导航" })).toBeVisible();
-  await expect(page.getByRole("complementary", { name: "技能概览" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "执行流程（AI 总结）" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Breadcrumbs" })).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "Skill overview" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Workflow (AI summary)" })).toBeVisible();
   await expect(page.locator(".file-list").getByRole("link", { name: "SKILL.md" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "文件结构" })).toHaveCount(0);
   const report = page.locator("#foot").getByRole("link", { name: "Bug Report" });
@@ -164,7 +164,7 @@ test("blocks crawlers, seeds a reusable result, and verifies public entry points
   await expect(report).toHaveAttribute("rel", "noopener noreferrer nofollow");
   const switcher = page.locator(".skill-switch");
   await switcher.locator("summary").click();
-  await expect(switcher.getByRole("link", { name: /Text Reader.*未解析/ })).toHaveAttribute("rel", "nofollow");
+  await expect(switcher.getByRole("link", { name: /Text Reader.*Unanalyzed/ })).toHaveAttribute("rel", "nofollow");
   const html = await result!.text();
   expect(html).not.toContain("ORIGINAL_FILE_API_ONLY_LINE");
   expect(html).not.toContain("M4_SEO_FIXTURE");
@@ -182,7 +182,42 @@ test("blocks crawlers, seeds a reusable result, and verifies public entry points
   expect(await (await request.get("/manifest.webmanifest")).json()).toMatchObject({ name: "Skill Reader", start_url: "/" });
   expect(await (await request.get("/api/health")).json()).toEqual({ ok: true });
   expect((await page.goto("/a-page-that-does-not-exist"))?.status()).toBe(404);
-  await expect(page.getByRole("link", { name: "返回首页" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Back to home" })).toBeVisible();
   await expect(page.locator(`a[href="${skill}"]`)).toBeVisible();
   await expect(page.locator(`a[href="${unfeatured}"]`)).toHaveCount(0);
+});
+
+test("redirects Chinese-preferring browsers to /zh-CN while cookies and crawlers stay on /", async ({ browser }) => {
+  const chinese = await browser.newContext({ baseURL: site, locale: "zh-CN" });
+  try {
+    const tab = await chinese.newPage();
+    await tab.goto("/?url=example");
+    await expect(tab).toHaveURL(site + "/zh-CN?url=example");
+    await expect(tab.locator("html")).toHaveAttribute("lang", "zh-CN");
+    await expect(tab.getByRole("heading", { level: 1, name: "解读 Agent Skill" })).toBeVisible();
+  } finally {
+    await chinese.close();
+  }
+
+  const pinned = await browser.newContext({ baseURL: site, locale: "zh-CN" });
+  try {
+    await pinned.addCookies([{ name: "sr_locale", value: "en", url: site }]);
+    const tab = await pinned.newPage();
+    await tab.goto("/");
+    await expect(tab).toHaveURL(site + "/");
+    await expect(tab.locator("html")).toHaveAttribute("lang", "en");
+  } finally {
+    await pinned.close();
+  }
+
+  const crawler = await browser.newContext({ baseURL: site, locale: "zh-CN", userAgent: "Googlebot/2.1" });
+  try {
+    const tab = await crawler.newPage();
+    const response = await tab.goto("/");
+    await expect(tab).toHaveURL(site + "/");
+    expect(response?.status()).toBe(200);
+    await expect(tab.getByRole("heading", { level: 1, name: "Analyze an Agent Skill" })).toBeVisible();
+  } finally {
+    await crawler.close();
+  }
 });

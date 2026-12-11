@@ -10,7 +10,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     const { id } = await params;
     analysisId = id;
     const row = getAnalysis(id);
-    if (!row) throw new RequestError("ANALYSIS_NOT_FOUND", "找不到这条解析结果。", 404, { detail: `数据库中不存在任务 ${id}` });
+    if (!row) throw new RequestError("ANALYSIS_NOT_FOUND", "This analysis result was not found.", 404, { detail: `No job ${id} in the database` });
     const encoder = new TextEncoder();
     let unsubscribe: (() => void) | null = null;
     let timer: ReturnType<typeof setInterval> | undefined;
@@ -47,7 +47,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
             analysisId: id, canonicalUrl: row.result?.canonicalUrl ?? treeUrl(row.owner, row.repo, row.canonicalCommitSha, row.skillPath),
           } });
           else send({ event: "error", data: row.error ?? {
-            code: "JOB_INTERRUPTED", message: "找不到正在运行的解析作业，请重试。",
+            code: "JOB_INTERRUPTED", message: "The analysis was interrupted. Please try again.",
           } });
         }
         if (!closed) timer = setInterval(() => controller.enqueue(encoder.encode(": keep-alive\n\n")), 15_000);

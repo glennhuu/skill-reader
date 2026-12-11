@@ -166,7 +166,7 @@ describe("Chinese backend error logging for /api/analyses", () => {
       body: JSON.stringify({ owner: "Fixture", repo: "AsyncRepo", commitSha: "not-a-sha", skillPath: "Demo" }),
     }));
     expect(badBody.status).toBe(403);
-    expect(spy).toHaveBeenLastCalledWith(expect.stringContaining("请求参数校验不通过"));
+    expect(spy).toHaveBeenLastCalledWith(expect.stringContaining("Request validation failed"));
 
     const expiredToken = issueAnalysisToken(target, Date.now() - 20 * 60 * 1000)!;
     const expired = await postAnalyses(new Request("https://reader.test/api/analyses", {

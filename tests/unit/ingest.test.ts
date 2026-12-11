@@ -245,7 +245,7 @@ describe("GitHub Trees and VirtualFS", () => {
       expect(graph.warnings).toEqual(expect.arrayContaining(fs.warnings!));
       for (const path of optional) {
         expect(fs.files.get(path)).toEqual({ path, size: 0, kind: "text", sha256: `git:${entry(path).sha}`, truncated: false });
-        expect(fs.warnings).toContainEqual({ code: "FILE_FETCH_FAILED", message: expect.stringContaining(path) });
+        expect(fs.warnings).toContainEqual({ code: "FILE_FETCH_FAILED", message: expect.stringContaining(path), params: { path } });
         expect(warn).toHaveBeenCalledWith(expect.stringContaining(`http://optional.test/raw/${repo.owner}/${repo.repo}/${sha}/${path}`));
       }
     } finally {
@@ -263,7 +263,7 @@ describe("GitHub Trees and VirtualFS", () => {
     const pending = ingestSkill(client, repo, sha, "", [entry("SKILL.md")], [], limits);
     await expect(pending).rejects.toBeInstanceOf(RequestError);
     await expect(pending).rejects.toMatchObject({
-      code: "GITHUB_UNAVAILABLE", status: 502, message: "暂时无法连接 GitHub，请稍后重试。",
+      code: "GITHUB_UNAVAILABLE", status: 502, message: "GitHub is temporarily unavailable. Please try again.",
       detail: `读取 GitHub 响应失败（http://body-timeout.test/raw/${repo.owner}/${repo.repo}/${sha}/SKILL.md）`,
       cause: expect.objectContaining({ name: "TimeoutError" }),
     });

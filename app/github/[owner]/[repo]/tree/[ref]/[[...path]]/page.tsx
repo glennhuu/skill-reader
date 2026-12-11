@@ -4,7 +4,7 @@ import { notFound, redirect } from "next/navigation";
 
 import { AnalysisAction } from "@/components/reader/analysis-action";
 import { AnalyzingPage, ResolvedSkillList } from "@/components/reader/analyzing-page";
-import { analyzingTitle, CrawlerAnalysisNotice } from "@/components/reader/analyzing-frame";
+import { CrawlerAnalysisNotice } from "@/components/reader/analyzing-frame";
 import { CopyLink } from "@/components/reader/copy";
 import { resultForReader } from "@/components/reader/data";
 import { Icon } from "@/components/reader/icon";
@@ -14,6 +14,8 @@ import { SkillSwitcher } from "@/components/reader/skill-switcher";
 import { canIssueAnalysisToken, isCrawler, issueAnalysisToken } from "@/lib/analysis/token";
 import { hasOtherCommit, loadSavedFiles, repositoryAnalyses } from "@/lib/db/results";
 import { discoverSiblingSkills, summarizeSkills } from "@/lib/discover/summaries";
+import { getMessages, localizeApiError, t } from "@/lib/i18n";
+import { requestUiLocale } from "@/lib/i18n/request";
 import { normalizeContentLanguage } from "@/lib/lang";
 import { GitHubClient } from "@/lib/github/client";
 import { treeUrl, type TreeParams } from "@/lib/routing/paths";
@@ -30,12 +32,14 @@ function skillDisplayName({ graph: { overview }, source }: AnalysisResult) {
 type Props = { params: Promise<TreeParams> };
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const params = await requestTreeParams() ?? await props.params;
+  const m = getMessages(await requestUiLocale());
   const entry = await loadTreePage(params);
   const noindex = { robots: "noindex" };
-  if (entry.kind !== "result" || !entry.row.result) return { title: analyzingTitle, ...noindex };
+  if (entry.kind !== "result" || !entry.row.result) return { title: m.meta.analyzingTitle, ...noindex };
   const result = entry.row.result;
   const name = skillDisplayName(result);
-  const description = cleanText(result.graph.overview.purpose.text, 120) || `查看 ${name} 的用途、执行流程与风险提示。`;
+  const description = cleanText(result.graph.overview.purpose.text, 120) ||
+    t(m.meta.treeDescriptionFallback, { name });
   if (result.meta.degraded || entry.row.degraded || entry.row.status !== "done") {
     return { title: `${name} | Skill Reader`, description, ...noindex };
   }
@@ -48,16 +52,21 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 
 export default async function TreePage(props: Props) {
   const params = await requestTreeParams() ?? await props.params;
+  const locale = await requestUiLocale();
+  const m = getMessages(locale);
   const entry = await loadTreePage(params);
   const crawler = isCrawler((await headers()).get("user-agent") ?? "");
   if (entry.kind === "missing" || entry.kind === "notFound") notFound();
   if (entry.kind === "redirect") redirect(entry.url);
   const initial: MirrorTarget = { kind: "tree", owner: params.owner, repo: params.repo, segments: [params.ref, ...(params.path ?? [])] };
   if (entry.kind === "mirror") {
-    return crawler ? <CrawlerAnalysisNotice target={initial} /> : <AnalyzingPage initial={initial} />;
+    return crawler ? <CrawlerAnalysisNotice target={initial} locale={locale} /> : <AnalyzingPage initial={initial} locale={locale} />;
   }
   if (entry.kind === "error") {
-    return crawler ? <CrawlerAnalysisNotice target={initial} /> : <AnalyzingPage initial={initial} initialError={entry.message} />;
+    const message = localizeApiError(m, entry);
+    return crawler
+      ? <CrawlerAnalysisNotice target={initial} locale={locale} />
+      : <AnalyzingPage initial={initial} initialError={message} locale={locale} />;
   }
   if (entry.kind === "selection") {
     const { input } = entry;
@@ -66,17 +75,17 @@ export default async function TreePage(props: Props) {
       kind: "selection", repository: input, commitSha: input.commitSha, skillPath: input.skillPath,
       canonicalUrl: treeUrl(input.owner, input.repo, input.commitSha, input.skillPath),
       items, canAnalyze: !crawler && canIssueAnalysisToken(),
-    }} />;
+    }} locale={locale} />;
   }
   if (entry.kind === "pending") {
     const preset = await readySkill(new GitHubClient(), entry);
     return crawler
-      ? <CrawlerAnalysisNotice target={initial} name={preset.skill.name} description={preset.skill.description} />
-      : <AnalyzingPage initial={initial} preset={preset} />;
+      ? <CrawlerAnalysisNotice target={initial} name={preset.skill.name} description={preset.skill.description} locale={locale} />
+      : <AnalyzingPage initial={initial} preset={preset} locale={locale} />;
   }
   const result = entry.row.result!;
   const savedFiles = loadSavedFiles(result.analysisId);
-  const readerResult = resultForReader(result, savedFiles);
+  const readerResult = resultForReader(result, savedFiles, locale);
   const { source, meta, graph } = result;
   const name = skillDisplayName(result);
   const target = { owner: source.owner, repo: source.repo, commitSha: source.canonicalCommitSha, skillPath: source.skillPath };
@@ -101,46 +110,48 @@ export default async function TreePage(props: Props) {
   const language = normalizeContentLanguage(meta.lang);
   const notice = <p className="result-status">
     <Icon name={llmFailed ? "warning" : "info"} />
-    {llmFailed ? "AI 解析失败，已为你展示基础结构" : "基础结构视图（未启用 AI 解析）"}
+    {llmFailed ? m.result.noticeLlmFailed : m.result.noticeBasic}
   </p>;
-  return <ReaderShell page="result" language={language}>
-    <div className="results studio" lang="zh-CN">
-      <ReaderPath repository={source} path={source.skillPath} version={`@${source.canonicalCommitSha.slice(0, 7)}`} versionLast>
-        {unchanged && <span>此版本内容自 commit <code>{source.canonicalCommitSha.slice(0, 7)}</code> 起未变化</span>}
-        {newer && <a href={treeUrl(source.owner, source.repo, newer.canonicalCommitSha, source.skillPath)}>有更新版本 →</a>}
+  return <ReaderShell page="result" locale={locale}>
+    <div className="results studio" lang={language}>
+      <ReaderPath repository={source} path={source.skillPath} version={`@${source.canonicalCommitSha.slice(0, 7)}`} versionLast locale={locale}>
+        {unchanged && <span>{t(m.result.unchangedSince, { sha: source.canonicalCommitSha.slice(0, 7) })}</span>}
+        {newer && <a href={treeUrl(source.owner, source.repo, newer.canonicalCommitSha, source.skillPath)}>{m.result.newerVersion}</a>}
       </ReaderPath>
       <div className="page-head">
-        <h1 lang={language}>{name}</h1>
+        <h1>{name}</h1>
         <div className="page-actions">
           <SkillSwitcher key={result.analysisId} items={switcherItems} repository={repository}
-            commitSha={source.canonicalCommitSha} currentSkillPath={source.skillPath} canAnalyze={!crawler && canIssueAnalysisToken()} />
-          <CopyLink path={result.canonicalUrl} language={language} />
-          <GitHubLink href={githubSource(source, "tree", source.canonicalCommitSha, source.skillPath)} language={language} />
+            commitSha={source.canonicalCommitSha} currentSkillPath={source.skillPath} canAnalyze={!crawler && canIssueAnalysisToken()}
+            locale={locale} />
+          <CopyLink path={result.canonicalUrl} locale={locale} />
+          <GitHubLink href={githubSource(source, "tree", source.canonicalCommitSha, source.skillPath)} locale={locale} />
         </div>
       </div>
       {(meta.degraded || llmFailed) && <div className="result-notice">
-        {crawler ? notice : <AnalysisAction target={target} token={issueAnalysisToken(target)}>{notice}</AnalysisAction>}
+        {crawler ? notice : <AnalysisAction target={target} token={issueAnalysisToken(target)} locale={locale}>{notice}</AnalysisAction>}
       </div>}
-      <ResultWorkspace key={result.analysisId} result={readerResult} />
-      {versions.length > 1 && <details className="result-strip result-metadata">
-        <summary><h2>版本</h2></summary>
+      <ResultWorkspace key={result.analysisId} result={readerResult} locale={locale} />
+      {versions.length > 1 && <details className="result-strip result-metadata" lang={locale}>
+        <summary><h2>{m.result.versions}</h2></summary>
         <ul>{versions.map((row) => <li key={row.id}>
-          {row.id === result.analysisId ? <span className="mono">{row.canonicalCommitSha.slice(0, 7)} · 当前版本</span> :
-            <a className="mono" href={treeUrl(row.owner, row.repo, row.canonicalCommitSha, row.skillPath)}>{row.canonicalCommitSha.slice(0, 7)}</a>}
+          {row.id === result.analysisId
+            ? <span className="mono">{t(m.result.currentVersion, { sha: row.canonicalCommitSha.slice(0, 7) })}</span>
+            : <a className="mono" href={treeUrl(row.owner, row.repo, row.canonicalCommitSha, row.skillPath)}>{row.canonicalCommitSha.slice(0, 7)}</a>}
         </li>)}</ul>
       </details>}
-      {siblings.length > 0 && <details className="result-strip result-metadata">
-        <summary><h2>同仓库的其它 skill</h2></summary>
+      {siblings.length > 0 && <details className="result-strip result-metadata" lang={locale}>
+        <summary><h2>{m.result.siblings}</h2></summary>
         <ul>{siblings.map((row) => <li key={row.id}>
           <a href={treeUrl(row.owner, row.repo, row.canonicalCommitSha, row.skillPath)}>
-            {cleanText(row.skillName, 64) || "Agent Skill"}
+            {cleanText(row.skillName, 64) || m.common.agentSkill}
           </a>
-          <small className="mono"> {row.skillPath || "仓库根目录"}</small>
+          <small className="mono"> {row.skillPath || m.common.repositoryRoot}</small>
         </li>)}</ul>
       </details>}
-      <footer className="result-attribution">
-        <p>{meta.degraded ? "基础结构视图" : "由 AI 根据原文生成，点击任意内容可核对原文依据"}</p>
-        <p>{meta.llmModel !== "none" && <>{meta.llmModel} · </>}流水线 {meta.pipelineVersion}</p>
+      <footer className="result-attribution" lang={locale}>
+        <p>{meta.degraded ? m.result.attributionBasic : m.result.attributionGenerated}</p>
+        <p>{meta.llmModel !== "none" && <>{meta.llmModel} · </>}{t(m.result.pipelineVersion, { version: meta.pipelineVersion })}</p>
       </footer>
     </div>
   </ReaderShell>;

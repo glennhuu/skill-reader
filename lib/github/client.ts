@@ -44,7 +44,7 @@ export async function readGitHubResponse<T>(response: Response, read: (url: stri
   } catch (cause) {
     signal?.throwIfAborted();
     if (cause instanceof RequestError) throw cause;
-    throw new RequestError("GITHUB_UNAVAILABLE", "暂时无法连接 GitHub，请稍后重试。", 502, {
+    throw new RequestError("GITHUB_UNAVAILABLE", "GitHub is temporarily unavailable. Please try again.", 502, {
       detail: `读取 GitHub 响应失败（${url}）`,
       cause,
     });
@@ -81,7 +81,7 @@ export class GitHubClient {
       });
     } catch (cause) {
       signal?.throwIfAborted();
-      throw new RequestError("GITHUB_UNAVAILABLE", "暂时无法连接 GitHub，请稍后重试。", 502, {
+      throw new RequestError("GITHUB_UNAVAILABLE", "GitHub is temporarily unavailable. Please try again.", 502, {
         detail: `请求 GitHub 接口失败（${url}）${proxyLabel(this.config.GITHUB_PROXY_URL)}`,
         cause,
       });
@@ -94,7 +94,7 @@ export class GitHubClient {
       const snippet = body.replace(/\s+/g, " ").trim().slice(0, 300);
       const suffix = snippet ? `，上游返回：${snippet}` : "";
       if (response.status === 404 || response.status === 422) {
-        throw new RequestError("GITHUB_NOT_FOUND", "在 GitHub 上找不到这个公开仓库、版本或文件。", 404, {
+        throw new RequestError("GITHUB_NOT_FOUND", "GitHub could not find this public repository, version, or file.", 404, {
           detail: `GitHub 返回 HTTP ${response.status}（${url}），仓库、提交或文件不存在，或为私有仓库${suffix}`,
         });
       }
@@ -102,9 +102,9 @@ export class GitHubClient {
         const reason = remaining === "0"
           ? `GitHub 返回 HTTP ${response.status}（${url}），API 速率限制已耗尽，建议配置有效的 GITHUB_TOKEN${suffix}`
           : `GitHub 返回 HTTP ${response.status}（${url}），请求被拒绝或触发限流${suffix}`;
-        throw new RequestError("GITHUB_LIMIT", "GitHub 暂时限制了请求，请稍后重试。", 503, { detail: reason });
+        throw new RequestError("GITHUB_LIMIT", "GitHub has limited requests. Please try again shortly.", 503, { detail: reason });
       }
-      throw new RequestError("GITHUB_UNAVAILABLE", "GitHub 暂时无法返回数据，请稍后重试。", 502, {
+      throw new RequestError("GITHUB_UNAVAILABLE", "GitHub is temporarily unavailable. Please try again.", 502, {
         detail: `GitHub 返回异常状态码 HTTP ${response.status}（${url}）${suffix}`,
       });
     }

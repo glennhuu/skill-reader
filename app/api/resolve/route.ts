@@ -60,7 +60,7 @@ async function resolveSkill(client: GitHubClient, input: AnalysisTarget): Promis
         if (canonical.kind === "result") return { kind: "done", canonicalUrl: entry.url };
         if (canonical.kind === "pending") return { ...await readySkill(client, canonical), canonicalUrl: entry.url };
       }
-      throw new RequestError("RESOLUTION_CHANGED", "解析目标已变化，请重试。", 409);
+      throw new RequestError("RESOLUTION_CHANGED", "The analysis target changed. Please try again.", 409);
     }
   }
 }
@@ -69,7 +69,7 @@ export async function POST(request: Request) {
   try {
     const trigger = diagnoseAnalysisTrigger(request);
     if (!trigger.ok) {
-      throw new RequestError("FORBIDDEN", "此请求无法发起解析。", 403, { detail: trigger.reason });
+      throw new RequestError("FORBIDDEN", "This request could not start analysis.", 403, { detail: trigger.reason });
     }
     const target = await readInput(request, schema);
     const { owner, repo, kind } = target;
@@ -87,8 +87,8 @@ export async function POST(request: Request) {
       return noStoreJson(listing("repo", input, items));
     }
     const normalized = await normalizeGitHubTarget(client, target);
-    if (!("commitSha" in normalized) || !normalized.commitSha) throw new RequestError("INVALID_REF", "链接缺少 GitHub 版本。");
-    if (normalized.path.length > 3000) throw new RequestError("INVALID_PATH", "Skill 目录路径过长。");
+    if (!("commitSha" in normalized) || !normalized.commitSha) throw new RequestError("INVALID_REF", "The link is missing a GitHub version.");
+    if (normalized.path.length > 3000) throw new RequestError("INVALID_PATH", "The Skill directory path is too long.");
     return noStoreJson(await resolveSkill(client, { owner: normalized.owner, repo: normalized.repo,
       commitSha: normalized.commitSha, skillPath: normalized.path }));
   } catch (error) {

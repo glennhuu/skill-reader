@@ -43,7 +43,7 @@ Built for Claude Code, Codex, Gemini CLI, and compatible agents — every claim 
     </td>
     <td width="50%" valign="top">
       <b>🔌 No AI Key Required</b><br/>
-      Runs out of the box in deterministic static-analysis mode without an LLM API key, treats untrusted skill files as data to defend against prompt injection, and ships with English (<code>/en</code>) and Chinese (<code>/</code>) interfaces.
+      Runs out of the box in deterministic static-analysis mode without an LLM API key, treats untrusted skill files as data to defend against prompt injection, and ships with English (<code>/</code>) and Chinese (<code>/zh-CN</code>) interfaces, auto-detecting the browser language.
     </td>
   </tr>
 </table>
@@ -73,7 +73,7 @@ pnpm db:migrate
 pnpm dev
 ```
 
-Open `http://localhost:3000/en` (English) or `http://localhost:3000` (Chinese). Add `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` in `.env.local` to enable AI flowchart extraction — see [`.env.example`](.env.example) for all options.
+Open `http://localhost:3000` (English) or `http://localhost:3000/zh-CN` (Chinese). Add `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` in `.env.local` to enable AI flowchart extraction — see [`.env.example`](.env.example) for all options.
 
 <details>
 <summary>Or run with Docker Compose</summary>
@@ -106,7 +106,7 @@ $ pnpm test:e2e    # Playwright e2e tests
 
 ```text
 skill-reader/
-├── app/            # Next.js App Router: pages (/, /en, /github/[...]) and API routes
+├── app/            # Next.js App Router: pages (/, /zh-CN, /github/[...]) and API routes
 ├── components/     # React Flow chart and Reader Studio UI
 ├── lib/            # Core pipeline: discover, ingest, structure, risk, graph, llm, validate
 ├── drizzle/        # SQLite schema migrations (Drizzle ORM)

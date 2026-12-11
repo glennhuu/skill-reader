@@ -9,14 +9,14 @@ export type MirrorTarget = Repository & (
 
 export type ReadySkill = {
   kind: "ready"; target: AnalysisTarget; canonicalUrl: string; token: string | null;
-  analysisId?: string; error?: string;
+  analysisId?: string; error?: string; errorCode?: string;
   skill: { name: string; description: string; fileCount: number | null };
 };
 
 export type SkillListing = {
   kind: "repo" | "selection"; canonicalUrl: string; repository: Repository;
   commitSha?: string; skillPath?: string; items: SkillSummary[]; canAnalyze: boolean;
-  discoveryError?: string;
+  discoveryError?: string; discoveryErrorCode?: string;
 };
 
 export type Resolution = ReadySkill | SkillListing

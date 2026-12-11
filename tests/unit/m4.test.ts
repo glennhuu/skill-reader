@@ -65,15 +65,15 @@ it("returns only completed non-degraded featured results for featured listings",
 });
 
 it("renders the language icon and marks the current language in the dropdown", () => {
-  const zhHtml = renderToStaticMarkup(createElement(LanguageSwitch, { lang: "zh" }));
+  const zhHtml = renderToStaticMarkup(createElement(LanguageSwitch, { locale: "zh-CN" }));
   expect(zhHtml).toMatch(/<summary[^>]+aria-label="切换语言"[^>]*><svg\b.*<\/svg><\/summary>/);
-  expect(zhHtml).toContain('href="/" hrefLang="zh-CN" lang="zh-CN" aria-current="page"');
-  expect(zhHtml).toContain('href="/en" hrefLang="en" lang="en" class="language-option"');
+  expect(zhHtml).toContain('href="/zh-CN" hrefLang="zh-CN" lang="zh-CN" aria-current="page"');
+  expect(zhHtml).toContain('href="/" hrefLang="en" lang="en" class="language-option"');
 
-  const enHtml = renderToStaticMarkup(createElement(LanguageSwitch, { lang: "en" }));
+  const enHtml = renderToStaticMarkup(createElement(LanguageSwitch, { locale: "en" }));
   expect(enHtml).toMatch(/<summary[^>]+aria-label="Switch language"[^>]*><svg\b.*<\/svg><\/summary>/);
-  expect(enHtml).toContain('href="/en" hrefLang="en" lang="en" aria-current="page"');
-  expect(enHtml).toContain('href="/" hrefLang="zh-CN" lang="zh-CN" class="language-option"');
+  expect(enHtml).toContain('href="/" hrefLang="en" lang="en" aria-current="page"');
+  expect(enHtml).toContain('href="/zh-CN" hrefLang="zh-CN" lang="zh-CN" class="language-option"');
 });
 
 it("rejects crawler user agents and missing or foreign Origin headers", () => {

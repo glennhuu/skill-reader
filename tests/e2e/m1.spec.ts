@@ -10,30 +10,30 @@ const newSkill = `${example}/tree/${changed}/${directory}`;
 
 test("validates the homepage form and switches languages", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1, name: "解读 Agent Skill" })).toBeVisible();
-  const submit = page.getByRole("button", { name: "开始解析" });
+  await expect(page.getByRole("heading", { level: 1, name: "Analyze an Agent Skill" })).toBeVisible();
+  const submit = page.getByRole("button", { name: "Analyze" });
   await submit.click();
-  await expect(page.getByRole("main").getByRole("alert")).toHaveText("请输入一个 GitHub 仓库或 Skill 链接");
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText("Enter a GitHub repository or Skill URL");
   await page.getByRole("textbox").fill("https://example.com/owner/repo");
   await submit.click();
-  await expect(page.getByRole("main").getByRole("alert")).toHaveText("这不像一个 GitHub 仓库链接");
-  const switcher = page.getByRole("group", { name: "切换语言 / Switch language" });
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText("This does not look like a GitHub repository URL");
+  const switcher = page.getByRole("group", { name: "Switch language / 切换语言" });
   const trigger = switcher.locator("summary");
-  await expect(trigger).toHaveAccessibleName("切换语言");
-  await expect(switcher.getByRole("link", { name: "English" })).toBeHidden();
+  await expect(trigger).toHaveAccessibleName("Switch language");
+  await expect(switcher.getByRole("link", { name: "简体中文" })).toBeHidden();
   await trigger.click();
-  await expect(switcher.getByRole("link", { name: "简体中文" })).toHaveAttribute("aria-current", "page");
-  await expect(switcher.getByRole("link", { name: "English" })).toBeVisible();
+  await expect(switcher.getByRole("link", { name: "English" })).toHaveAttribute("aria-current", "page");
+  await expect(switcher.getByRole("link", { name: "简体中文" })).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(switcher.getByRole("link", { name: "English" })).toBeHidden();
+  await expect(switcher.getByRole("link", { name: "简体中文" })).toBeHidden();
   await expect(trigger).toBeFocused();
   await page.keyboard.press("ArrowDown");
-  await expect(switcher.getByRole("link", { name: "简体中文" })).toBeFocused();
-  await page.keyboard.press("ArrowDown");
   await expect(switcher.getByRole("link", { name: "English" })).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(switcher.getByRole("link", { name: "简体中文" })).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("heading", { level: 1, name: "Analyze an Agent Skill" })).toBeVisible();
-  await expect(switcher.locator("summary")).toHaveAccessibleName("Switch language");
+  await expect(page.getByRole("heading", { level: 1, name: "解读 Agent Skill" })).toBeVisible();
+  await expect(switcher.locator("summary")).toHaveAccessibleName("切换语言");
 });
 
 test("shows a localized notice and disables submit without JavaScript", async ({ browser, baseURL }) => {
@@ -41,8 +41,8 @@ test("shows a localized notice and disables submit without JavaScript", async ({
   try {
     const page = await context.newPage();
     for (const [path, notice, button] of [
-      ["/", "请启用 JavaScript 以解析 GitHub Skill 链接。", "开始解析"],
-      ["/en", "Enable JavaScript to analyze a GitHub Skill URL.", "Analyze"],
+      ["/", "Enable JavaScript to analyze a GitHub Skill URL.", "Analyze"],
+      ["/zh-CN", "请启用 JavaScript 以解析 GitHub Skill 链接。", "开始解析"],
     ]) {
       expect((await page.goto(path))?.status()).toBe(200);
       await expect(page.getByText(notice)).toBeVisible();
@@ -64,7 +64,7 @@ test("serves cold mirror routes without contacting GitHub on GET", async ({ requ
     "/blob/main/Skills/PDF%20Pack/SKILL.md"]) {
     const response = await request.get("/github/ExampleOrg/ColdMirror" + tail, { maxRedirects: 0 });
     expect(response.status(), tail).toBe(200);
-    expect(await response.text()).toContain("正在解析");
+    expect(await response.text()).toContain("Analyzing");
   }
   expect(count(await stats())).toBe(before);
 });
@@ -77,7 +77,7 @@ test("resolves an English blob entry in place and replaces it with the canonical
   let release!: () => void;
   const held = new Promise<void>((resolve) => { release = resolve; });
   await page.route("**/api/resolve", async (route) => { await held; await route.continue(); });
-  await page.goto("/en");
+  await page.goto("/");
   await page.getByRole("textbox").fill("https://github.com" + mirror.slice("/github".length));
   await page.getByRole("button", { name: "Analyze" }).click();
   await requested;
@@ -99,19 +99,19 @@ test("resolves an English blob entry in place and replaces it with the canonical
   expect(counts[`/api/repos/ExampleOrg/BlobFixture/git/trees/${first}`]).toBe(1);
   expect(counts[`/raw/ExampleOrg/BlobFixture/${first}/${directory}/SKILL.md`]).toBe(1);
   await page.goBack();
-  await expect(page).toHaveURL("/en");
+  await expect(page).toHaveURL("/");
 });
 
 test("auto-analyzes a single root skill and lists a multi-skill repository", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("textbox").fill("exampleorg/rootskill");
-  await page.getByRole("button", { name: "开始解析" }).click();
+  await page.getByRole("button", { name: "Analyze" }).click();
   await expect(page).toHaveURL(`/github/ExampleOrg/RootSkill/tree/${first}`);
   await expect(page.getByRole("heading", { level: 1, name: "Root Skill" })).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL("/");
   await page.getByRole("textbox").fill("exampleorg/skillbox");
-  await page.getByRole("button", { name: "开始解析" }).click();
+  await page.getByRole("button", { name: "Analyze" }).click();
   await expect(page).toHaveURL(example);
   await expect(page.getByRole("link", { name: /Text Reader/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /OCR Add-on/ })).toBeVisible();
@@ -124,13 +124,13 @@ test("shows nearby directories and restores a missing or failed GitHub link on t
   ] as const) {
     await page.goto("/");
     await page.getByRole("textbox").fill(url);
-    await page.getByRole("button", { name: "开始解析" }).click();
+    await page.getByRole("button", { name: "Analyze" }).click();
     if (missing) await expect(page.getByRole("link", { name: "Empty/Sub", exact: true })).toBeVisible();
     else {
-      await expect(page.getByRole("main").getByRole("alert")).toContainText("找不到");
-      await expect(page.getByRole("button", { name: "重试解析" })).toBeVisible();
+      await expect(page.getByRole("main").getByRole("alert")).toContainText("could not find");
+      await expect(page.getByRole("button", { name: "Retry analysis" })).toBeVisible();
     }
-    await page.getByRole("link", { name: "返回首页修改链接" }).click();
+    await page.getByRole("link", { name: "Edit link on homepage" }).click();
     await expect(page.getByRole("textbox")).toHaveValue(url);
   }
 });
@@ -146,39 +146,39 @@ test("lists a repository and renders an indexed-safe selection with search and a
     .toEqual([["PDF Reader", 3], ["OCR Add-on", 1], ["Text Reader", 1]]);
 
   await page.goto(`${example}/tree/${first}/Skills`);
-  await expect(page.getByRole("heading", { level: 1, name: "选择 Skill" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Choose a Skill" })).toBeVisible();
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex");
-  const search = page.getByRole("searchbox", { name: "搜索 Skill" });
+  const search = page.getByRole("searchbox", { name: "Search Skills" });
   await search.fill("plain text");
   await expect(page.getByRole("heading", { name: "PDF Reader" })).toHaveCount(0);
   const text = page.getByRole("link", { name: /Text Reader/ });
   await expect(text).toHaveAttribute("rel", "nofollow");
   await text.click();
-  await expect(page.getByText("基础结构视图（未启用 AI 解析）")).toBeVisible();
+  await expect(page.getByText("Basic structure view (AI analysis disabled)")).toBeVisible();
   await expect(page).toHaveURL(`${example}/tree/${first}/Skills/Text`);
 });
 
 test("returns a clear 404 and lists directories at the requested level", async ({ page }) => {
   const request = await page.goto(`${example}/tree/${first}/Empty`);
   expect(request?.status()).toBe(404);
-  await expect(page.getByRole("heading", { name: "这里没有找到 skill（缺少 SKILL.md）" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No Skill found (SKILL.md is missing)" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Empty/Sub", exact: true })).toBeVisible();
 });
 
 test("requires explicit action on direct visits and links flow, risks, and source citations", async ({ page, request }) => {
   const direct = `${example}/tree/${first}/Skills/PDF%20Pack/Nested`;
   await page.goto(direct);
-  await expect(page.getByRole("button", { name: "开始解析" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start analysis" })).toBeVisible();
   await expect(page.locator(".pipeline li.wait")).toHaveCount(8);
-  await expect(page.locator(".run-status")).toContainText("待解析");
+  await expect(page.locator(".run-status")).toContainText("Ready to analyze");
   expect((await request.get(direct)).status()).toBe(200);
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex");
   const invalid = await request.post("/api/analyses", { data: {
     owner: "ExampleOrg", repo: "SkillBox", commitSha: first, skillPath: "Skills/PDF Pack/Nested", token: "invalid",
   } });
   expect(invalid.status()).toBe(403);
-  await page.getByRole("button", { name: "开始解析" }).click();
-  await expect(page.getByText("基础结构视图（未启用 AI 解析）")).toBeVisible();
+  await page.getByRole("button", { name: "Start analysis" }).click();
+  await expect(page.getByText("Basic structure view (AI analysis disabled)")).toBeVisible();
   await expect(page).toHaveURL(direct);
 
   await page.goto("/");
@@ -187,10 +187,10 @@ test("requires explicit action on direct visits and links flow, risks, and sourc
   const held = new Promise<void>((resolve) => { release = resolve; });
   await page.route("**/api/resolve", async (route) => { await held; await route.continue(); }, { times: 1 });
   const analysis = page.waitForResponse((response) => response.url().endsWith("/api/analyses") && response.request().method() === "POST");
-  await page.getByRole("button", { name: "开始解析" }).click();
+  await page.getByRole("button", { name: "Analyze" }).click();
   await expect(page).toHaveURL(`${example}/tree/main/${directory}`);
-  await expect(page.getByRole("heading", { level: 1, name: "正在解析 PDF Pack" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "GitHub 源目录" })).toHaveAttribute("href", /github.com\/ExampleOrg\/SkillBox\/tree\/main\/Skills/);
+  await expect(page.getByRole("heading", { level: 1, name: "Analyzing PDF Pack" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "View on GitHub" })).toHaveAttribute("href", /github.com\/ExampleOrg\/SkillBox\/tree\/main\/Skills/);
   release();
   const finished = await analysis;
   expect(finished.status()).toBe(200);
@@ -202,14 +202,14 @@ test("requires explicit action on direct visits and links flow, risks, and sourc
   await page.goBack();
   await expect(page).toHaveURL("/");
   await page.goto(skill);
-  await expect(page.getByText("基础结构视图（未启用 AI 解析）")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "文档章节大纲" })).toBeVisible();
+  await expect(page.getByText("Basic structure view (AI analysis disabled)")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Document outline" })).toBeVisible();
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex");
   expect(await (await request.get(skill)).text()).not.toContain("ORIGINAL_FILE_API_ONLY_LINE");
 
-  const flow = page.getByRole("region", { name: "执行流程" });
-  const evidence = page.getByRole("complementary", { name: "原文依据" });
-  const overview = page.getByRole("complementary", { name: "技能概览" });
+  const flow = page.getByRole("region", { name: "Workflow" });
+  const evidence = page.getByRole("complementary", { name: "Source evidence" });
+  const overview = page.getByRole("complementary", { name: "Skill overview" });
   await expect(overview).toBeVisible();
   const firstStep = flow.getByRole("button", { name: /Read PDF/ });
   await expect(firstStep).toHaveClass(/picked/);
@@ -218,13 +218,13 @@ test("requires explicit action on direct visits and links flow, risks, and sourc
   await firstStep.click();
   await expect(firstStep).toHaveClass(/picked/);
   await expect(evidence.locator('[data-line="6"][data-highlighted="true"]')).toContainText("# Read PDF");
-  await evidence.getByRole("button", { name: "下一条依据" }).click();
+  await evidence.getByRole("button", { name: "Next source reference" }).click();
   await expect(evidence.locator('[data-line="7"][data-highlighted="true"]')).toContainText("If a report is scanned");
 
-  await page.getByRole("button", { name: "删除文件" }).click();
-  await expect(evidence.getByRole("combobox", { name: "源文件" })).toHaveValue("scripts/fill.py");
+  await page.getByRole("button", { name: "Deletes files" }).click();
+  await expect(evidence.getByRole("combobox", { name: "Source file" })).toHaveValue("scripts/fill.py");
   await expect(evidence.locator('[data-line="3"][data-highlighted="true"]')).toContainText("shutil.rmtree");
-  await expect(evidence.getByRole("link", { name: "在 GitHub 查看" })).toHaveAttribute("href", /\/scripts\/fill\.py#L3$/);
+  await expect(evidence.getByRole("link", { name: "View on GitHub" })).toHaveAttribute("href", /\/scripts\/fill\.py#L3$/);
   await evidence.getByRole("combobox").selectOption("SKILL.md");
   await expect(evidence.getByRole("combobox")).toHaveValue("SKILL.md");
   await expect(evidence.locator("[data-highlighted]")).toHaveCount(0);
@@ -235,24 +235,24 @@ test("requires explicit action on direct visits and links flow, risks, and sourc
   await flow.getByRole("button", { name: "Prepare fields" }).click();
   await expect(evidence.getByRole("combobox")).toHaveValue("references/forms.md");
   await expect(evidence.locator('[data-line="1"][data-highlighted="true"]')).toContainText("# Prepare fields");
-  await flow.getByRole("button", { name: "展开或折叠全部子流程" }).click();
+  await flow.getByRole("button", { name: "Expand or collapse all subflows" }).click();
   await expect(subflow).toHaveAttribute("aria-expanded", "false");
 
-  await overview.getByRole("button", { name: "收起技能概览" }).press("Enter");
+  await overview.getByRole("button", { name: "Collapse Skill overview" }).press("Enter");
   await expect(page.locator(".desk")).toHaveClass(/left-folded/);
   await expect(overview).toHaveCSS("width", "46px");
-  await overview.getByRole("button", { name: "展开技能概览" }).press("Enter");
+  await overview.getByRole("button", { name: "Expand Skill overview" }).press("Enter");
   await expect(page.locator(".desk")).not.toHaveClass(/left-folded/);
   const file = await request.get(`/api/analyses/${analysisId}/files`, { params: { path: "scripts/fill.py" } });
   expect((await file.json()).content).toContain("ORIGINAL_FILE_API_ONLY_LINE");
-  expect((await (await request.get(`/api/analyses/${analysisId}`)).json()).meta).toMatchObject({ degraded: true, lang: "zh-CN" });
+  expect((await (await request.get(`/api/analyses/${analysisId}`)).json()).meta).toMatchObject({ degraded: true, lang: "en" });
 });
 
 test("301-merges identical directory trees and annotates the original canonical result", async ({ page, request }) => {
   await page.goto(skill);
-  const start = page.getByRole("button", { name: "开始解析" });
+  const start = page.getByRole("button", { name: "Start analysis" });
   if (await start.count()) await start.click();
-  await expect(page.getByText("基础结构视图（未启用 AI 解析）")).toBeVisible();
+  await expect(page.getByText("Basic structure view (AI analysis disabled)")).toBeVisible();
   const alternate = `${example}/tree/${second}/${directory}`;
   expect((await request.get(alternate, { maxRedirects: 0 })).status()).toBe(307);
   for (const [path, destination] of [
@@ -267,18 +267,21 @@ test("301-merges identical directory trees and annotates the original canonical 
   }
   await page.goto(alternate);
   await expect(page).toHaveURL(skill);
-  await expect(page.getByText(/此版本内容自 commit.*起未变化/)).toBeVisible();
+  await expect(page.getByText(/Content unchanged since commit/)).toBeVisible();
   const differentTree = await request.get(newSkill, { maxRedirects: 0 });
   expect(differentTree.status()).toBe(200);
-  expect(await differentTree.text()).toContain("开始解析");
+  expect(await differentTree.text()).toContain("Start analysis");
 });
 
 test("rejects forged and crawler requests, deduplicates concurrent work, and retries in place", async ({ page, request, baseURL }) => {
   await page.goto("/");
-  const switcher = page.getByRole("group", { name: "切换语言 / Switch language" });
+  const switcher = page.getByRole("group", { name: "Switch language / 切换语言" });
+  await switcher.locator("summary").click();
+  await switcher.getByRole("link", { name: "简体中文" }).click();
+  await expect(page).toHaveURL(/\/zh-CN$/);
   await switcher.locator("summary").click();
   await switcher.getByRole("link", { name: "English" }).click();
-  await expect(page).toHaveURL(/\/en$/);
+  await expect(page).toHaveURL(/^http:\/\/127\.0\.0\.1:3100\/$/);
   await page.goto(newSkill);
   let shared: unknown;
   let capturedLang: unknown;
@@ -299,15 +302,14 @@ test("rejects forged and crawler requests, deduplicates concurrent work, and ret
   const initial = page.waitForResponse((response) => response.url().endsWith("/api/analyses"));
   await page.getByRole("button", { name: "Start analysis" }).click();
   const created = await (await initial).json();
-  expect(capturedLang).toBe("en");
-  expect((shared as Array<{ analysisId: string; canonicalUrl: string }>).map(({ analysisId, canonicalUrl }) => ({ analysisId, canonicalUrl })))
+  expect(capturedLang).toBe("en");  expect((shared as Array<{ analysisId: string; canonicalUrl: string }>).map(({ analysisId, canonicalUrl }) => ({ analysisId, canonicalUrl })))
     .toEqual(Array.from({ length: 3 }, () => ({ analysisId: created.analysisId, canonicalUrl: created.canonicalUrl })));
-  await expect(page.getByText("基础结构视图（未启用 AI 解析）")).toBeVisible();
+  await expect(page.getByText("Basic structure view (AI analysis disabled)")).toBeVisible();
   expect((await (await request.get(`/api/analyses/${created.analysisId}`)).json()).meta.lang).toBe("en");
   const stats = await request.get("http://127.0.0.1:3101/stats");
   expect((await stats.json())[changed]).toBe(1);
   const retried = page.waitForResponse((response) => response.url().endsWith("/api/analyses"));
-  await page.getByRole("button", { name: "重试", exact: true }).click();
+  await page.getByRole("button", { name: "Retry", exact: true }).click();
   expect(await (await retried).json()).toEqual({ ...created, status: "done" });
   await expect(page).toHaveURL(newSkill);
 });

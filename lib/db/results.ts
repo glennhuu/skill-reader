@@ -31,7 +31,7 @@ export function getDatabase() {
       db.update(analyses).set({
         status: sql`CASE WHEN ${analyses.result} IS NULL THEN 'failed' ELSE 'done' END`,
         error: sql`CASE WHEN ${analyses.result} IS NULL THEN ${JSON.stringify({
-          code: "JOB_INTERRUPTED", message: "上次解析已中断，请重试。",
+          code: "JOB_INTERRUPTED", message: "The analysis was interrupted. Please try again.",
         })} ELSE NULL END`,
       }).where(and(inArray(analyses.status, ["queued", "running"]),
         activeIds.length ? notInArray(analyses.id, activeIds) : undefined)).run();

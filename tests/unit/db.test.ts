@@ -39,7 +39,7 @@ it("reapplies migrations safely and enforces version identity and foreign keys",
       db.insert(analyses).values(analysis).run();
       expect(db.select().from(analyses).get()).toMatchObject({
         id: analysis.id,
-        lang: "zh-CN",
+        lang: "en",
         degraded: false,
         featured: false,
         createdAt,

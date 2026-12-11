@@ -48,7 +48,7 @@ export function buildSkillGraph(base: AnalysisResult, draft: MainDraft,
     const nodes = source.nodes.map(({ subflowFile, ...node }) => {
       const subflowId = subflowFile && ids.get(subflowFile) || null;
       const missing = node.type === "subflow" && !subflowId;
-      if (missing) warnings.push({ code: "UNKNOWN_SUBFLOW", message: flow.file + " · 找不到引用的子流程" });
+      if (missing) warnings.push({ code: "UNKNOWN_SUBFLOW", message: flow.file + " · referenced subflow not found", params: { file: flow.file } });
       const citations = resolveBlockCitations(resolve, node.citations, flow.file);
       const tool = node.tool ? cleanText(node.tool, 150) : null;
       const riskRefs = risks.filter((risk) => risk.hits.some((hit) =>
@@ -79,7 +79,7 @@ export function buildSkillGraph(base: AnalysisResult, draft: MainDraft,
     const source = mapped.get(flow.file);
     if (source) return makeFlow({ ...flow, kind: source.kind, summary: cleanText(source.summary, 240) }, source);
     if (skipped.has(flow.file)) return { ...flow, notAnalyzed: true, nodes: [], edges: [] };
-    warnings.push({ code: "SUBFLOW_DEGRADED", message: flow.file + " · 使用基础结构视图" });
+    warnings.push({ code: "SUBFLOW_DEGRADED", message: flow.file + " · basic structure view used", params: { file: flow.file } });
     return repairFlow(flow, warnings, lang);
   });
   const overview = draft.overview;

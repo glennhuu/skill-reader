@@ -17,7 +17,8 @@ export function buildDegradedResult(
   structure = structureSkill(fs, entry),
 ): AnalysisResult {
   const content = fs.files.get(entry)?.content;
-  if (content === undefined) throw new RequestError("INVALID_SKILL_ENTRY", "SKILL.md 必须是 UTF-8 文本。", 422);
+  if (content === undefined) throw new RequestError("INVALID_SKILL_ENTRY", "SKILL.md must be UTF-8 text.", 422);
+  const zh = details.lang.startsWith("zh");
   const frontmatter = parseFrontmatter(content, fallbackName(source, source.skillPath));
   const { risks, dependencies, tools } = scanRisk(fs, structure, entry, frontmatter);
   const subflowIds = new Map(structure.files
@@ -37,8 +38,9 @@ export function buildDegradedResult(
       const evidence = [citation(file, lines, heading.startLine, heading.headingEnd)];
       if (branch && branch.startLine > heading.headingEnd) evidence.push(citation(file, lines, branch.startLine, branch.endLine));
       ordered.push({ line: heading.startLine, node: makeNode({
-        id: `${id}:step:${++offset}`, type: "step", title: heading.title || "章节",
-        status: "verified", detail: branch ? "此处可能有分支" : "", citations: evidence,
+        id: `${id}:step:${++offset}`, type: "step", title: heading.title || (zh ? "章节" : "Section"),
+        status: "verified", detail: branch ? (zh ? "此处可能有分支" : "Possible branch here") : "",
+        branchHint: branch ? true : undefined, citations: evidence,
         riskRefs: risks.filter((risk) => risk.hits.some((hit) =>
           hit.file === file && hit.startLine >= heading.startLine && hit.startLine <= heading.endLine)).map((risk) => risk.id),
       }) });
@@ -51,7 +53,7 @@ export function buildDegradedResult(
         ordered.push({ line, node: makeNode({
           id: `${id}:${subflowId}`, type: "subflow", title: path,
           citations: references.map((ref) => citation(ref.from, splitLines(fs.files.get(ref.from)!.content!), ref.line)),
-          subflowId, status: "verified", detail: "引用文档",
+          subflowId, status: "verified", detail: zh ? "引用文档" : "Referenced document",
         }) });
       }
     }
@@ -61,9 +63,9 @@ export function buildDegradedResult(
         citations: [citation(file, lines, line)], status: "verified" }) });
     }
     const nodes = [
-      makeNode({ id: `${id}:start`, type: "start", title: "开始" }),
+      makeNode({ id: `${id}:start`, type: "start", title: zh ? "开始" : "Start" }),
       ...ordered.sort((a, b) => a.line - b.line).map(({ node }) => node),
-      makeNode({ id: `${id}:end`, type: "end", title: "结束" }),
+      makeNode({ id: `${id}:end`, type: "end", title: zh ? "结束" : "Finish" }),
     ];
     return {
       id, file, kind: isMain ? "main" : "procedure", summary: null, notAnalyzed: false, nodes,
@@ -98,7 +100,7 @@ export function buildDegradedResult(
       plainFlow: null,
       risks, main, subflows, files: structure.files, referenceGraph: structure.referenceGraph, frontmatter: frontmatter.fields,
       warnings: [...frontmatter.warnings, ...(fs.warnings ?? []), ...structure.cycles.map((path) => ({
-        code: "REFERENCE_CYCLE", message: `检测到循环引用：${path}`,
+        code: "REFERENCE_CYCLE", message: `Reference cycle detected: ${path}`, params: { path },
       }))],
     },
   });

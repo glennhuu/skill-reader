@@ -1,6 +1,8 @@
 import { graphlib, layout } from "@dagrejs/dagre";
 
-import { childFlow, edgeEvidence, instanceId, isUnverified, nodeEvidence, type Flow, type Risk, type Step } from "./flow-data";
+import type { Messages } from "@/lib/i18n";
+
+import { childFlow, edgeEvidence, instanceId, isBranchHint, isUnverified, nodeEvidence, type Flow, type Risk, type Step } from "./flow-data";
 import type { EvidenceSelection } from "./evidence";
 
 type Point = { x: number; y: number };
@@ -15,7 +17,7 @@ export type LayoutEdge = {
 };
 type Layout = { width: number; height: number; nodes: LayoutNode[]; edges: LayoutEdge[] };
 
-export function layoutFlow(main: Flow, subflows: Map<string, Flow>, expanded: Set<string>, risks: Risk[]) {
+export function layoutFlow(main: Flow, subflows: Map<string, Flow>, expanded: Set<string>, risks: Risk[], m: Messages) {
   const riskById = new Map(risks.map((risk) => [risk.id, risk]));
   const padding = 24;
 
@@ -35,7 +37,7 @@ export function layoutFlow(main: Flow, subflows: Map<string, Flow>, expanded: Se
         : undefined;
       const tags = step.type === "tool_call" ? step.riskRefs.flatMap((ref) => riskById.get(ref) ?? []) : [];
       const header = (terminal ? 70 : 84) + (step.tool ? 20 : 0) + (isUnverified(step) ? 20 : 0) +
-        (child && child.file !== step.title ? 18 : 0) + (step.detail === "此处可能有分支" ? 18 : 0) + (tags.length ? 32 : 0);
+        (child && child.file !== step.title ? 18 : 0) + (isBranchHint(step) ? 18 : 0) + (tags.length ? 32 : 0);
       const width = Math.max(terminal ? 172 : 230, content?.width ?? 0);
       const height = header + (content ? content.height : open ? 84 : 0);
       if (content) {
@@ -44,7 +46,7 @@ export function layoutFlow(main: Flow, subflows: Map<string, Flow>, expanded: Se
       }
       graph.setNode(id, { width, height });
       return { id, parentId, position: { x: 0, y: 0 }, width, height, step,
-        evidence: nodeEvidence(step, path), child, open, header, risks: tags,
+        evidence: nodeEvidence(step, path, m), child, open, header, risks: tags,
         conditions: flow.edges.filter((edge) => edge.from === step.id && edge.label).map((edge) => edge.label!),
       };
     });
@@ -56,7 +58,7 @@ export function layoutFlow(main: Flow, subflows: Map<string, Flow>, expanded: Se
       const id = instanceId(path, edge.id, "edge");
       const width = edge.label ? Math.min(174, Math.max(72, edge.label.length * 13)) : 0;
       graph.setEdge(source, target, { width, height: edge.label ? 28 : 0, labelpos: "c", weight: edge.kind === "loop" ? 1 : 4 }, id);
-      edges.push({ id, source, target, kind: edge.kind, label: edge.label, evidence: edgeEvidence(edge, flow, path), points: [] });
+      edges.push({ id, source, target, kind: edge.kind, label: edge.label, evidence: edgeEvidence(edge, flow, path, m), points: [] });
     }
 
     layout(graph);

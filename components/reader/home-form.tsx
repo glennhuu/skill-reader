@@ -2,42 +2,29 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 
-import type { ContentLanguage } from "../../lib/lang";
+import { getMessages } from "../../lib/i18n";
+import { homePathFor, localeLabels, UI_LOCALES, type UiLocale } from "../../lib/i18n/locale";
 import { parseGitHubInput } from "../../lib/routing/input";
 import { mirrorUrlForTarget } from "../../lib/routing/paths";
 import type { MirrorTarget } from "../../lib/routing/resolution";
 import { useAnalysisNavigation } from "./analysis-navigation";
-import type { HomeLanguage } from "./home-copywriting";
 import { Icon } from "./icon";
-import { clearInApp, setPreferredContentLang } from "./navigation";
+import { clearInApp, setPreferredContentLang, setUiLocale } from "./navigation";
 
-const strings = {
-  zh: {
-    label: "GitHub 仓库或 Skill 链接", submit: "开始解析",
-    placeholder: "粘贴 GitHub 仓库或 Skill 链接", switchLanguage: "切换语言",
-    empty: "请输入一个 GitHub 仓库或 Skill 链接", invalid: "这不像一个 GitHub 仓库链接",
-    javascript: "请启用 JavaScript 以解析 GitHub Skill 链接。",
-  },
-  en: {
-    label: "GitHub repository or Skill URL", submit: "Analyze",
-    placeholder: "Paste a GitHub link", switchLanguage: "Switch language",
-    empty: "Enter a GitHub repository or Skill URL", invalid: "This does not look like a GitHub repository URL",
-    javascript: "Enable JavaScript to analyze a GitHub Skill URL.",
-  },
-};
-const languageOptions: { code: HomeLanguage; label: string; href: string; hrefLang: ContentLanguage }[] = [
-  { code: "zh", label: "简体中文", href: "/", hrefLang: "zh-CN" },
-  { code: "en", label: "English", href: "/en", hrefLang: "en" },
-];
+const languageOptions = UI_LOCALES.map((code) => ({
+  code, label: localeLabels[code], href: homePathFor(code),
+}));
 const unchanged = () => () => {};
 
-export function LanguageSwitch({ lang }: { lang: HomeLanguage }) {
+export function LanguageSwitch({ locale }: { locale: UiLocale }) {
   const ref = useRef<HTMLDetailsElement>(null);
-  const current = languageOptions.find((option) => option.code === lang) ?? languageOptions[0];
+  const m = getMessages(locale);
+  const current = languageOptions.find((option) => option.code === locale) ?? languageOptions[0];
 
   useEffect(() => {
-    setPreferredContentLang(current.hrefLang);
-  }, [current.hrefLang]);
+    setPreferredContentLang(current.code);
+    setUiLocale(current.code);
+  }, [current.code]);
 
   useEffect(() => {
     function handlePointerDown(event: PointerEvent) {
@@ -60,7 +47,7 @@ export function LanguageSwitch({ lang }: { lang: HomeLanguage }) {
     };
   }, []);
 
-  return <details ref={ref} className="language-switch" aria-label="切换语言 / Switch language"
+  return <details ref={ref} className="language-switch" aria-label={m.home.languageSwitch.aria}
     onBlur={(event) => {
       if (ref.current?.open && event.relatedTarget instanceof Node && !ref.current.contains(event.relatedTarget)) {
         ref.current.open = false;
@@ -84,17 +71,18 @@ export function LanguageSwitch({ lang }: { lang: HomeLanguage }) {
         : (index + (event.key === "ArrowUp" ? items.length - 1 : 1)) % items.length;
       items[next]?.focus();
     }}>
-    <summary className="language-trigger" aria-label={strings[lang].switchLanguage} title={strings[lang].switchLanguage}>
+    <summary className="language-trigger" aria-label={m.home.form.switchLanguage} title={m.home.form.switchLanguage}>
       <Icon name="language" />
     </summary>
     <ul className="language-menu">
       {languageOptions.map((option) => {
-        const active = option.code === lang;
+        const active = option.code === locale;
         return <li key={option.code}>
-          <a href={option.href} hrefLang={option.hrefLang} lang={option.hrefLang}
+          <a href={option.href} hrefLang={option.code} lang={option.code}
             aria-current={active ? "page" : undefined} className="language-option"
             onClick={(event) => {
-              setPreferredContentLang(option.hrefLang);
+              setUiLocale(option.code);
+              setPreferredContentLang(option.code);
               if (active) event.preventDefault();
               if (ref.current) ref.current.open = false;
             }}>
@@ -107,12 +95,12 @@ export function LanguageSwitch({ lang }: { lang: HomeLanguage }) {
   </details>;
 }
 
-export function HomeForm({ lang }: { lang: HomeLanguage }) {
+export function HomeForm({ locale }: { locale: UiLocale }) {
   const [error, setError] = useState<"empty" | "invalid">();
   const enabled = useSyncExternalStore(unchanged, () => true, () => false);
   const field = useRef<HTMLInputElement>(null);
   const { navigate, preview } = useAnalysisNavigation();
-  const copy = strings[lang];
+  const copy = getMessages(locale).home.form;
   useEffect(() => {
     clearInApp();
     const url = new URLSearchParams(window.location.search).get("url");
@@ -129,7 +117,8 @@ export function HomeForm({ lang }: { lang: HomeLanguage }) {
       input.focus();
       return;
     }
-    setPreferredContentLang(lang === "en" ? "en" : "zh-CN");
+    setUiLocale(locale);
+    setPreferredContentLang(locale);
     setError(undefined);
     const mirror: MirrorTarget = target.kind === "directory" ? {
       kind: "tree", owner: target.owner, repo: target.repo, segments: ["HEAD", ...target.path.split("/")],

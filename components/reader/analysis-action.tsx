@@ -5,14 +5,17 @@ import { useRouter } from "next/navigation";
 
 import type { PartialAnalysis, ProgressEvent } from "@/lib/analysis/progress";
 import type { AnalysisTarget } from "@/lib/analysis/service";
+import { getMessages } from "@/lib/i18n";
+import type { UiLocale } from "@/lib/i18n/locale";
 import { followAnalysis, startAnalysis } from "./analysis-client";
 import { AnalysisTracker, PartialView, type StageState } from "./analysis-progress";
 import { Icon } from "./icon";
 
-export function AnalysisAction({ target, token, children }: {
-  target: AnalysisTarget; token: string | null; children: ReactNode;
+export function AnalysisAction({ target, token, locale = "en", children }: {
+  target: AnalysisTarget; token: string | null; locale?: UiLocale; children: ReactNode;
 }) {
   const router = useRouter();
+  const m = getMessages(locale);
   const [working, setWorking] = useState(false);
   const [refreshing, startTransition] = useTransition();
   const [error, setError] = useState<string>();
@@ -44,7 +47,7 @@ export function AnalysisAction({ target, token, children }: {
         else router.refresh();
       });
     } catch (failure) {
-      if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : "解析失败，请重试。");
+      if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : m.common.analysisFailed);
     } finally {
       if (active.current === controller) {
         active.current = null;
@@ -63,13 +66,13 @@ export function AnalysisAction({ target, token, children }: {
     <div className="analysis-action-bar">
       {children}
       <button type="button" className="btn light" onClick={() => void run()} disabled={busy || !token}>
-        <Icon name="refresh" />{busy ? "正在解析…" : "重试"}
+        <Icon name="refresh" />{busy ? m.common.retrying : m.common.retry}
       </button>
-      {!token && <p className="analysis-status" role="status">解析服务暂未配置。</p>}
+      {!token && <p className="analysis-status" role="status">{m.common.analysisServiceUnavailable}</p>}
     </div>
     {(busy || (error && partial)) && <div className="retry-progress">
-      <AnalysisTracker language="zh-CN" progress={progress} degraded={degraded} complete={refreshing && !working} />
-      <PartialView partial={partial} />
+      <AnalysisTracker locale={locale} progress={progress} degraded={degraded} complete={refreshing && !working} />
+      <PartialView partial={partial} locale={locale} />
     </div>}
     {error && <p role="alert">{error}</p>}
   </div>;

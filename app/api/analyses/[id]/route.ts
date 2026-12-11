@@ -10,7 +10,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     const { id } = await params;
     analysisId = id;
     const row = getAnalysis(id);
-    if (!row) throw new RequestError("ANALYSIS_NOT_FOUND", "找不到这条解析结果。", 404, { detail: `数据库中不存在任务 ${id}` });
+    if (!row) throw new RequestError("ANALYSIS_NOT_FOUND", "This analysis result was not found.", 404, { detail: `No job ${id} in the database` });
     if (row.status === "done" && row.result) return noStoreJson(row.result);
     const snapshot = progressBus.snapshot(row.id);
     return noStoreJson({

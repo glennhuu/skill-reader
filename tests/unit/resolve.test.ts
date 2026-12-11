@@ -125,6 +125,6 @@ it("ends a polling fallback immediately when the running job has failed", async 
   }));
   vi.stubGlobal("EventSource", undefined);
   vi.stubGlobal("fetch", fetcher);
-  await expect(followAnalysis("interrupted", AbortSignal.timeout(1000))).rejects.toThrow("上次解析已中断");
+  await expect(followAnalysis("interrupted", AbortSignal.timeout(1000))).rejects.toThrow("The analysis was interrupted");
   expect(fetcher).toHaveBeenCalledOnce();
 });

@@ -6,7 +6,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   try {
     const { id } = await params;
     const path = skillPathInput.safeParse(new URL(request.url).searchParams.get("path"));
-    if (!path.success || !path.data) throw new RequestError("INVALID_PATH", "文件路径无效。");
+    if (!path.success || !path.data) throw new RequestError("INVALID_PATH", "The file path is invalid.");
     return noStoreJson(await readAnalysisFile(id, path.data, { signal: request.signal }));
   } catch (error) {
     return apiError(error);

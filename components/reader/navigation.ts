@@ -1,4 +1,5 @@
-import { type ContentLanguage, defaultContentLanguage, normalizeContentLanguage } from "../../lib/lang";
+import { type ContentLanguage, normalizeContentLanguage } from "../../lib/lang";
+import { defaultUiLocale, isUiLocale, uiLocaleCookie, type UiLocale } from "../../lib/i18n/locale";
 
 export const triggerKey = "skill_reader_in_app_trigger";
 export const contentLangKey = "skill_reader_content_lang";
@@ -43,8 +44,29 @@ export function setPreferredContentLang(lang: ContentLanguage) {
 
 export function getPreferredContentLang(): ContentLanguage {
   try {
-    return normalizeContentLanguage(localStorage.getItem(contentLangKey));
+    const stored = localStorage.getItem(contentLangKey);
+    if (stored) return normalizeContentLanguage(stored);
   } catch {
-    return defaultContentLanguage;
+    // Browser storage can be disabled.
+  }
+  // Without an explicit choice the analysis language follows the UI locale.
+  return getUiLocale();
+}
+
+export function setUiLocale(locale: UiLocale) {
+  try {
+    document.cookie = `${uiLocaleCookie}=${locale}; path=/; max-age=31536000; samesite=lax`;
+  } catch {
+    // Browser storage can be disabled.
+  }
+}
+
+export function getUiLocale(): UiLocale {
+  try {
+    const value = document.cookie.split("; ")
+      .find((entry) => entry.startsWith(`${uiLocaleCookie}=`))?.slice(uiLocaleCookie.length + 1);
+    return isUiLocale(value) ? value : defaultUiLocale;
+  } catch {
+    return defaultUiLocale;
   }
 }

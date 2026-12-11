@@ -44,7 +44,7 @@ export async function analyze(input: AnalysisTarget, retry: boolean, client = ne
     await getRepositoryTree(client, target, target.commitSha, target.skillPath),
   ).find(({ skillPath }) => skillPath === target.skillPath);
   if (!skill && !alias) {
-    throw new RequestError("SKILL_NOT_FOUND", "此目录下没有 SKILL.md。", 404, {
+    throw new RequestError("SKILL_NOT_FOUND", "No SKILL.md was found in this directory.", 404, {
       detail: `在 ${target.owner}/${target.repo}@${target.commitSha.slice(0, 7)} 的目录 ${target.skillPath || "根目录"} 中未发现 SKILL.md`,
     });
   }
@@ -62,21 +62,21 @@ export async function analyze(input: AnalysisTarget, retry: boolean, client = ne
     return priorResult;
   }
   if (config.requireFull && !provider) {
-    throw new RequestError("LLM_REQUIRED", "预解析新结果需要配置 LLM Provider 的 API Key。", 503, {
+    throw new RequestError("LLM_REQUIRED", "Analyzing new results requires an LLM provider API key.", 503, {
       detail: `当前 LLM_PROVIDER=${options.LLM_PROVIDER} 未配置对应的 API Key`,
     });
   }
   if (config.requireFull && (previous?.status === "queued" || previous?.status === "running")) {
-    throw new RequestError("JOB_ACTIVE", "此版本已有解析作业。", 409, { detail: `已有进行中的任务 ${previous.id}` });
+    throw new RequestError("JOB_ACTIVE", "This version already has a running analysis job.", 409, { detail: `已有进行中的任务 ${previous.id}` });
   }
   if (previous?.status === "failed" && !retry) {
-    throw new RequestError(previous.error?.code ?? "ANALYSIS_FAILED", previous.error?.message ?? "解析失败，请重试。", 422, {
+    throw new RequestError(previous.error?.code ?? "ANALYSIS_FAILED", previous.error?.message ?? "Analysis failed. Please try again.", 422, {
       detail: `历史任务 ${previous.id} 已失败，需传入 retry=true 才允许重试`,
     });
   }
   const waiting = queue.active >= options.JOB_CONCURRENCY;
   if (waiting && queue.waiting.length >= options.MAX_QUEUE_LENGTH) {
-    throw new RequestError("QUEUE_FULL", "解析队列已满，请稍后重试。", 503, {
+    throw new RequestError("QUEUE_FULL", "The analysis queue is full. Please try again shortly.", 503, {
       detail: `当前并发 ${queue.active}/${options.JOB_CONCURRENCY}，等待队列已达上限 ${options.MAX_QUEUE_LENGTH}`,
     });
   }
@@ -117,7 +117,7 @@ export async function analyze(input: AnalysisTarget, retry: boolean, client = ne
           await getRepositoryTree(client, target, target.commitSha, target.skillPath, signal),
         ).find(({ skillPath }) => skillPath === target.skillPath);
         if (!discovered || discovered.treeSha !== identity.treeSha) {
-          throw new RequestError("SKILL_NOT_FOUND", "找不到这版 Skill 的原文。", 404, {
+          throw new RequestError("SKILL_NOT_FOUND", "The source for this Skill version was not found.", 404, {
             detail: `仓库 ${target.owner}/${target.repo}@${target.commitSha.slice(0, 7)} 中目录树哈希已变化或 SKILL.md 已不存在`,
           });
         }
@@ -240,7 +240,7 @@ export async function analyze(input: AnalysisTarget, retry: boolean, client = ne
       return { ...terminal, status: "done" as const };
     } catch (error) {
       const failure = signal.aborted
-        ? new RequestError("JOB_TIMEOUT", "解析超时，请重试。", 504, { detail: `作业执行耗时超过上限 ${options.JOB_TIMEOUT_MS}ms` })
+        ? new RequestError("JOB_TIMEOUT", "Analysis timed out. Please try again.", 504, { detail: `作业执行耗时超过上限 ${options.JOB_TIMEOUT_MS}ms` })
         : error;
       logAnalysisError({ analysisId: id, target, stage: currentStage }, failure);
       const data = {

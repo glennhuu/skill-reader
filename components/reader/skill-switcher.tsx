@@ -4,19 +4,23 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 import type { SkillSummary } from "@/lib/discover";
+import { getMessages, t } from "@/lib/i18n";
+import type { UiLocale } from "@/lib/i18n/locale";
 import type { Repository } from "@/lib/routing/input";
 import { repoUrl, treeUrl } from "@/lib/routing/paths";
 import { useAnalysisNavigation } from "./analysis-navigation";
 import { Icon } from "./icon";
 import { clearInApp } from "./navigation";
 
-export function SkillSwitcher({ items, repository, commitSha, currentSkillPath, canAnalyze }: {
+export function SkillSwitcher({ items, repository, commitSha, currentSkillPath, canAnalyze, locale = "en" }: {
   items: SkillSummary[]; repository: Repository; commitSha: string; currentSkillPath: string; canAnalyze: boolean;
+  locale?: UiLocale;
 }) {
   const details = useRef<HTMLDetailsElement>(null);
   const summary = useRef<HTMLElement>(null);
   const [query, setQuery] = useState("");
   const { navigate, preview } = useAnalysisNavigation();
+  const m = getMessages(locale);
 
   useEffect(() => {
     function handlePointerDown(event: PointerEvent) {
@@ -50,24 +54,24 @@ export function SkillSwitcher({ items, repository, commitSha, currentSkillPath, 
       if (root.open && event.relatedTarget instanceof Node && !root.contains(event.relatedTarget)) root.open = false;
     }}>
       <summary className="btn light skill-switch-trigger" ref={summary}>
-        <span>切换同仓库 Skill（共 {items.length} 个）</span><Icon name="down" className="skill-switch-caret" />
+        <span>{t(m.skills.switchTrigger, { count: items.length })}</span><Icon name="down" className="skill-switch-caret" />
       </summary>
       <div className="skill-switch-panel">
         {searchable && <label className="skill-search skill-switch-search">
-          <Icon name="search" /><span className="sr-only">搜索同仓库 Skill</span>
-          <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索名称、路径或描述" />
+          <Icon name="search" /><span className="sr-only">{m.skills.switchSearch}</span>
+          <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={m.skills.switchSearchPlaceholder} />
         </label>}
-        {shown.length === 0 ? <p className="skill-switch-empty muted" role="status">没有符合搜索条件的 Skill。</p> :
+        {shown.length === 0 ? <p className="skill-switch-empty muted" role="status">{m.skills.noMatch}</p> :
           <ul className="skill-switch-items">
             {shown.map((item) => {
               const current = item.skillPath === currentSkillPath;
               const finished = item.status === "done";
               const running = item.status === "running";
-              const badgeLabel = current ? "当前" : finished ? "已解析" : running ? "解析中" : "未解析";
+              const badgeLabel = current ? m.skills.current : finished ? m.skills.analyzed : running ? m.skills.analyzing : m.skills.unanalyzed;
               const badgeClass = current ? "badge-current" : finished ? "badge-done" : running ? "badge-running" : "";
               const content = <>
                 <span className="skill-switch-label"><strong>{item.name}</strong>
-                  <small className="mono">{item.skillPath || "仓库根目录"}</small>
+                  <small className="mono">{item.skillPath || m.common.repositoryRoot}</small>
                 </span>
                 <span className={`badge ${badgeClass}`}>{badgeLabel}</span>
               </>;
@@ -85,7 +89,7 @@ export function SkillSwitcher({ items, repository, commitSha, currentSkillPath, 
             })}
           </ul>}
         <div className="skill-switch-footer">
-          <a href={repoUrl(repository.owner, repository.repo)} onClick={clearInApp}>查看仓库全部目录 →</a>
+          <a href={repoUrl(repository.owner, repository.repo)} onClick={clearInApp}>{m.skills.viewAll}</a>
         </div>
       </div>
     </details>

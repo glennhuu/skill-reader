@@ -1,4 +1,5 @@
-import { homeCopy, type HomeLanguage } from "./home-copywriting";
+import { getMessages, type Messages } from "@/lib/i18n";
+import type { UiLocale } from "@/lib/i18n/locale";
 
 const sourceFile = "SKILL.md";
 const exampleName = "docx-comments";
@@ -31,7 +32,7 @@ const evidenceRows = [
   },
 ] as const;
 
-function WorkflowMap({ copy }: { copy: (typeof homeCopy)[HomeLanguage]["workflow"] }) {
+function WorkflowMap({ copy }: { copy: Messages["home"]["workflow"] }) {
   return <svg className="home-workflow-map" viewBox="0 0 1000 212" role="img" aria-label={copy.diagram}>
     <defs>
       <marker id="home-flow-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto">
@@ -83,8 +84,8 @@ function WorkflowMap({ copy }: { copy: (typeof homeCopy)[HomeLanguage]["workflow
   </svg>;
 }
 
-export function HomeTour({ lang }: { lang: HomeLanguage }) {
-  const { workflow, evidence } = homeCopy[lang];
+export function HomeTour({ locale }: { locale: UiLocale }) {
+  const { workflow, evidence } = getMessages(locale).home;
 
   return <>
     <section className="home-wrap home-tour" aria-labelledby="home-workflow-heading">

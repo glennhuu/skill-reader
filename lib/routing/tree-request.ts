@@ -15,7 +15,7 @@ const loadCanonical = cache(async (owner: string, repo: string, ref: string, pat
     return await resolveTreeEntry({ owner, repo, ref, path: path ? path.split("/") : [] });
   } catch (error) {
     if (error instanceof RequestError && error.status === 404) return { kind: "notFound" } as const;
-    if (error instanceof RequestError) return { kind: "error", message: error.message } as const;
+    if (error instanceof RequestError) return { kind: "error", message: error.message, code: error.code } as const;
     throw error;
   }
 });

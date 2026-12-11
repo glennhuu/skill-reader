@@ -7,7 +7,7 @@ import { canonicalRepository, resolveRouteRef } from "./github";
 import { fullSha, isBelow, treeUrl, validateTreeParams, type TreeParams } from "./paths";
 
 export async function resolveTreeEntry(params: TreeParams, client = new GitHubClient()) {
-  if (!validateTreeParams(params)) throw new RequestError("INVALID_PATH", "GitHub 仓库或目录路径无效。", 404);
+  if (!validateTreeParams(params)) throw new RequestError("INVALID_PATH", "The GitHub repository or directory path is invalid.", 404);
   const { owner, repo } = knownRepository(params) ?? await canonicalRepository(client, params);
   const path = params.path?.join("/") ?? "";
   if (owner !== params.owner || repo !== params.repo) {
@@ -32,7 +32,8 @@ export async function resolveTreeEntry(params: TreeParams, client = new GitHubCl
   const alias = findAlias(input);
   if (alias && (alias.result || running(alias))) return resultFor(alias);
   if (alias?.status === "failed") {
-    return { kind: "pending", input, skill: null, error: alias.error?.message ?? "解析失败，请重试。" } as const;
+    return { kind: "pending", input, skill: null,
+      error: alias.error?.message ?? "Analysis failed. Please try again.", errorCode: alias.error?.code } as const;
   }
   const tree = await getRepositoryTree(client, input, input.commitSha, path);
   const directories = discoverDirectories(tree).filter(({ skillPath }) => isBelow(skillPath, path));
@@ -51,6 +52,7 @@ export async function resolveTreeEntry(params: TreeParams, client = new GitHubCl
     kind: "pending",
     input,
     skill,
-    error: version?.status === "failed" ? (version.error?.message ?? "解析失败，请重试。") : undefined,
+    error: version?.status === "failed" ? (version.error?.message ?? "Analysis failed. Please try again.") : undefined,
+    errorCode: version?.status === "failed" ? version.error?.code : undefined,
   } as const;
 }

@@ -1,8 +1,9 @@
 import type { PartialAnalysis, ProgressEvent, Stage, StageData } from "@/lib/analysis/progress";
 import type { AnalysisTarget } from "@/lib/analysis/service";
+import { getMessages, localizeApiError } from "@/lib/i18n";
 import type { ContentLanguage } from "@/lib/lang";
 import type { MirrorTarget, Resolution } from "@/lib/routing/resolution";
-import { getPreferredContentLang } from "./navigation";
+import { getPreferredContentLang, getUiLocale } from "./navigation";
 
 type Job = { analysisId: string; status: "done" | "queued" | "running"; canonicalUrl: string };
 type PollPayload =
@@ -19,24 +20,9 @@ type PollPayload =
   };
 
 const stageOrder: Stage[] = ["queued", "repository", "discover", "ingest", "structure", "llm", "validate", "graph"];
-const englishErrors: Record<string, string> = {
-  FORBIDDEN: "This request could not start analysis.",
-  INVALID_INPUT: "Check the GitHub URL and try again.",
-  INVALID_TOKEN: "The analysis token has expired. Retry to get a new one.",
-  GITHUB_NOT_FOUND: "GitHub could not find this public repository, version, or file.",
-  GITHUB_UNAVAILABLE: "GitHub is temporarily unavailable. Please try again.",
-  GITHUB_LIMIT: "GitHub has limited requests. Please try again shortly.",
-  TREE_TOO_LARGE: "The repository is too large to scan. Use a link to a specific Skill directory.",
-  SKILL_TOO_LARGE: "The Skill files exceed the size limit.",
-  QUEUE_FULL: "The analysis queue is full. Please try again shortly.",
-  JOB_TIMEOUT: "Analysis timed out. Please try again.",
-  JOB_INTERRUPTED: "Analysis was interrupted. Please try again.",
-};
 
 function failureMessage(error?: { code?: string; message?: string } | null) {
-  return getPreferredContentLang() === "en"
-    ? englishErrors[error?.code ?? ""] || "Analysis could not continue. Please try again."
-    : error?.message || "解析失败，请重试。";
+  return localizeApiError(getMessages(getUiLocale()), error);
 }
 
 export async function resolveAnalysis(target: MirrorTarget, signal: AbortSignal): Promise<Resolution> {
@@ -110,7 +96,7 @@ async function pollAnalysis(
     }
     if ("graph" in data) {
       const done = { analysisId: data.analysisId, canonicalUrl: data.canonicalUrl };
-      receive?.({ event: "stage", data: { stage: "graph", status: "done", message: "流程图已生成" } });
+      receive?.({ event: "stage", data: { stage: "graph", status: "done", message: "Flowchart built" } });
       receive?.({ event: "done", data: done });
       return done;
     }

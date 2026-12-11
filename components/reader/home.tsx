@@ -3,8 +3,9 @@ import { unstable_cache } from "next/cache";
 import Link from "next/link";
 
 import { featuredResults, getDatabase } from "@/lib/db/results";
+import { getMessages } from "@/lib/i18n";
+import { homePathFor, type UiLocale } from "@/lib/i18n/locale";
 import { Brand } from "./brand";
-import { homeCopy, type HomeLanguage } from "./home-copywriting";
 import { HomeForm, LanguageSwitch } from "./home-form";
 import { HomeTour } from "./home-tour";
 import { Icon } from "./icon";
@@ -32,20 +33,21 @@ function homeResults() {
     { revalidate: 3600, tags: ["home-skills"] })();
 }
 
-export async function Home({ lang }: { lang: HomeLanguage }) {
-  const copy = homeCopy[lang];
+export async function Home({ locale }: { locale: UiLocale }) {
+  const m = getMessages(locale);
+  const copy = m.home;
   const choices = await homeResults();
   const firstExample = choices[0];
   return <div className="home-page">
     <header className="home-bar">
       <div className="home-wrap home-bar-inner">
-        <Link href={lang === "en" ? "/en" : "/"}><Brand /></Link>
+        <Link href={homePathFor(locale)}><Brand /></Link>
         <nav aria-label={copy.navigation}>
           <a className="home-github" href={projectUrl} aria-label={copy.project} title={copy.project}
             rel="noopener noreferrer nofollow">
             <Icon name="github" />
           </a>
-          <LanguageSwitch lang={lang} />
+          <LanguageSwitch locale={locale} />
         </nav>
       </div>
     </header>
@@ -57,7 +59,7 @@ export async function Home({ lang }: { lang: HomeLanguage }) {
           </div>
           <h1 id="home-heading">{copy.heading}</h1>
           <p className="home-intro">{copy.intro}</p>
-          <HomeForm lang={lang} />
+          <HomeForm locale={locale} />
           <Link className="home-trial" href={firstExample?.path ?? sampleRepository}
             prefetch={false} rel={firstExample ? undefined : "nofollow"}>
             {firstExample ? copy.trial : copy.sample} <Icon name="arrow" />
@@ -79,12 +81,12 @@ export async function Home({ lang }: { lang: HomeLanguage }) {
           ))}
         </div>
       </section>}
-      <HomeTour lang={lang} />
+      <HomeTour locale={locale} />
     </main>
     <footer className="home-wrap home-footer">
       <span>Skill Reader</span>
       <a href={projectUrl + "/issues/new"} target="_blank" rel="noopener noreferrer nofollow"
-        aria-label={copy.bugReport} title={copy.bugReport}>
+        aria-label={m.common.bugReport} title={m.common.bugReport}>
         <Icon name="bug" />Bug Report
       </a>
     </footer>

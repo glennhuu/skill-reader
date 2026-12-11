@@ -1,17 +1,34 @@
 import { NextRequest, NextResponse } from "next/server";
 
+import { isCrawler } from "@/lib/analysis/token";
 import { findAlias, knownRepository } from "@/lib/db/results";
+import { homeLanguageHeader, negotiateLocale, prefersChinese, uiLocaleCookie, uiLocaleHeader } from "@/lib/i18n/locale";
 import { fullSha, isRepositorySlug, repoUrl, treeParamsHeader, treeUrl, validateTreeParams } from "@/lib/routing/paths";
 
 export function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
+  const search = request.nextUrl.search;
   const headers = new Headers(request.headers);
-  headers.delete("x-skill-reader-home-language");
+  headers.delete(homeLanguageHeader);
+  headers.delete(uiLocaleHeader);
   headers.delete(treeParamsHeader);
-  if (pathname === "/" || pathname === "/en") {
-    headers.set("x-skill-reader-home-language", pathname === "/" ? "zh-CN" : "en");
+
+  if (pathname === "/en") {
+    return NextResponse.redirect(new URL("/" + search, request.url), 301);
+  }
+  const cookieLocale = request.cookies.get(uiLocaleCookie)?.value;
+  if (pathname === "/" || pathname === "/zh-CN") {
+    const home = pathname === "/" ? "en" : "zh-CN";
+    headers.set(homeLanguageHeader, home);
+    headers.set(uiLocaleHeader, home);
+    // Browsers that prefer Chinese land on /zh-CN until they make an explicit choice.
+    if (home === "en" && !cookieLocale && !isCrawler(request.headers.get("user-agent") ?? "") &&
+        prefersChinese(request.headers.get("accept-language"))) {
+      return NextResponse.redirect(new URL("/zh-CN" + search, request.url), 302);
+    }
     return NextResponse.next({ request: { headers } });
   }
+  headers.set(uiLocaleHeader, negotiateLocale(cookieLocale, request.headers.get("accept-language")));
 
   const [, , rawOwner, rawRepo, kind, rawRef, ...rawPath] = pathname.split("/");
   const redirect = (url: string) => NextResponse.redirect(new URL(url, request.url), 301);
@@ -56,5 +73,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/", "/en", "/github/:owner/:repo", "/github/:owner/:repo/tree/:path*", "/github/:owner/:repo/blob/:path*"],
+  matcher: ["/", "/en", "/zh-CN", "/github/:owner/:repo", "/github/:owner/:repo/tree/:path*", "/github/:owner/:repo/blob/:path*"],
 };

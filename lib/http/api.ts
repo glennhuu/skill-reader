@@ -21,12 +21,12 @@ export function apiError(error: unknown, options?: AnalysisLogContext & { logReq
     return noStoreJson({ error: { code: error.code, message: error.message } }, error.status);
   }
   logAnalysisError(options ?? {}, error);
-  return noStoreJson({ error: { code: "INTERNAL_ERROR", message: "服务暂时无法完成请求，请稍后重试。" } }, 500);
+  return noStoreJson({ error: { code: "INTERNAL_ERROR", message: "The service could not complete the request. Please try again later." } }, 500);
 }
 
 export async function readInput<T>(request: Request, schema: z.ZodType<T>) {
   const input = await request.json().catch(() => undefined);
   const result = schema.safeParse(input);
-  if (!result.success) throw new RequestError("INVALID_INPUT", "请求参数无效。");
+  if (!result.success) throw new RequestError("INVALID_INPUT", "Invalid request parameters.");
   return result.data;
 }

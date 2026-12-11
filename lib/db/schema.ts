@@ -12,7 +12,7 @@ export const analyses = sqliteTable("analyses", {
   canonicalCommitSha: text("canonical_commit_sha").notNull(),
   skillName: text("skill_name").notNull(),
   purposeSummary: text("purpose_summary"),
-  lang: text("lang").notNull().default("zh-CN"),
+  lang: text("lang").notNull().default("en"),
   pipelineVersion: text("pipeline_version").notNull(),
   llmProvider: text("llm_provider").notNull(),
   llmModel: text("llm_model").notNull(),

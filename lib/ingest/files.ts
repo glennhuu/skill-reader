@@ -21,7 +21,10 @@ export type VFile = {
   content?: string;
   truncated: boolean;
 };
-export type VirtualFS = { files: Map<string, VFile>; warnings?: { code: string; message: string }[] };
+export type VirtualFS = {
+  files: Map<string, VFile>;
+  warnings?: { code: string; message: string; params?: Record<string, string> }[];
+};
 export type IngestProgress = { done: number; total: number; file?: string };
 type Limits = { MAX_FILES: number; MAX_SKILL_BYTES: number; JOB_TIMEOUT_MS: number };
 
@@ -55,12 +58,12 @@ function isManifest(path: string) {
 }
 
 export function skillByteLimitError() {
-  return new RequestError("SKILL_TOO_LARGE", "Skill 文件总大小超出限制。", 413);
+  return new RequestError("SKILL_TOO_LARGE", "The Skill files exceed the size limit.", 413);
 }
 
 function checkEntry(entry: TreeEntry) {
   if (!entry.path || !safePath(entry.path) || entry.mode === "120000") {
-    throw new RequestError("UNSAFE_PATH", "Skill 包含不安全的文件路径或符号链接。", 422);
+    throw new RequestError("UNSAFE_PATH", "The Skill contains an unsafe file path or symbolic link.", 422);
   }
 }
 
@@ -98,8 +101,8 @@ export async function readRawFile(
 ) {
   const response = await client.raw(repo, commitSha, repoPath, signal);
   return readGitHubResponse(response, (url) => {
-    if (!response.body) throw new RequestError("MISSING_BODY", "GitHub 返回了空响应。", 502, {
-      detail: `GitHub 返回了空响应（${url}）`,
+    if (!response.body) throw new RequestError("MISSING_BODY", "GitHub returned an empty response.", 502, {
+      detail: `GitHub returned an empty response (${url})`,
     });
     return readFile(path, Readable.fromWeb(response.body as NodeReadableStream<Uint8Array>), addSize);
   }, signal);
@@ -112,9 +115,9 @@ export async function ingestSkill(
 ): Promise<VirtualFS> {
   // Discovery already excludes nested skill directories from the supplied entries.
   void nestedPaths;
-  if (!safePath(skillPath)) throw new RequestError("UNSAFE_PATH", "Skill 路径无效。", 422);
+  if (!safePath(skillPath)) throw new RequestError("UNSAFE_PATH", "The Skill path is invalid.", 422);
   if (entries.length > limits.MAX_FILES) {
-    throw new RequestError("TOO_MANY_FILES", "Skill 文件数量超出限制。", 413);
+    throw new RequestError("TOO_MANY_FILES", "The Skill has too many files.", 413);
   }
   const paths = new Map<string, string>();
   const files = new Map<string, VFile>();
@@ -123,7 +126,7 @@ export async function ingestSkill(
     checkEntry(entry);
     const path = skillPath ? entry.path.slice(skillPath.length + 1) : entry.path;
     if (!isBelow(entry.path, skillPath) || !path || paths.has(path)) {
-      throw new RequestError("UNSAFE_PATH", "Skill 文件路径超出目录范围或重复。", 422);
+      throw new RequestError("UNSAFE_PATH", "A Skill file path escapes the directory or is duplicated.", 422);
     }
     const size = entry.size ?? 0;
     expectedSize += size;
@@ -182,7 +185,7 @@ export async function ingestSkill(
               error.code === "UNSAFE_PATH" || error.code === "SKILL_TOO_LARGE") {
             throw error;
           }
-          warnings.push({ code: "FILE_FETCH_FAILED", message: `暂时无法拉取文件：${path}` });
+          warnings.push({ code: "FILE_FETCH_FAILED", message: `Could not fetch file: ${path}`, params: { path } });
           logAnalysisWarning({ analysisId, target: { ...repo, commitSha, skillPath }, stage: "ingest", file: repoPath,
             note: "保留文件信息供按需读取" }, error);
         }

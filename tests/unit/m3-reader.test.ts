@@ -17,6 +17,7 @@ import type { repositoryAnalyses } from "../../lib/db/results";
 import type { SkillSummary } from "../../lib/discover";
 import { discoverSiblingSkills } from "../../lib/discover/summaries";
 import { GitHubClient } from "../../lib/github/client";
+import { getMessages } from "../../lib/i18n";
 import type { VFile, VirtualFS } from "../../lib/ingest/files";
 
 vi.mock("../../components/reader/analysis-navigation", () => ({
@@ -59,8 +60,8 @@ describe("M3 reader", () => {
       { id: "c", from: "same", to: "top", kind: "loop", label: "retry", citations: [] },
     ]);
     const subflows = new Map([[guide.id, guide]]);
-    const collapsed = layoutFlow(main, subflows, new Set(), []);
-    const expanded = layoutFlow(main, subflows, new Set([instanceId([], "same")]), []);
+    const collapsed = layoutFlow(main, subflows, new Set(), [], getMessages("en"));
+    const expanded = layoutFlow(main, subflows, new Set([instanceId([], "same")]), [], getMessages("en"));
     const [top, group, bottom, nested, inner] = expanded.nodes;
     expect(group.height).toBeGreaterThan(collapsed.nodes[1].height);
     expect(top.position.y + top.height).toBeLessThan(group.position.y);
@@ -85,7 +86,7 @@ describe("M3 reader", () => {
       ["skip", { ...flow("skip", [node("never")]), notAnalyzed: true }],
     ]);
     const keys = [["a"], ["ref"], ["skip"], ["a", "cycle"], ["a", "b"], ["a", "b", "c"], ["a", "b", "c", "deep"]];
-    const result = layoutFlow(main, subflows, new Set(keys.map((path) => instanceId(path.slice(0, -1), path.at(-1)!))), []);
+    const result = layoutFlow(main, subflows, new Set(keys.map((path) => instanceId(path.slice(0, -1), path.at(-1)!))), [], getMessages("en"));
     for (const id of ["cycle", "deep"]) expect(result.nodes.find((candidate) => candidate.step.id === id)?.child).toBeUndefined();
     expect(result.nodes.some((candidate) => candidate.step.id === "never")).toBe(false);
     expect(result.nodes.find((candidate) => candidate.step.id === "ref")?.child?.summary).toBe("Reference material");
@@ -125,7 +126,7 @@ describe("M3 reader", () => {
   });
 
   test("renders a searchable directory with individual links and no batch controls", () => {
-    const html = renderToStaticMarkup(createElement(SkillList, { items: skills, repository, commitSha, canAnalyze: true }));
+    const html = renderToStaticMarkup(createElement(SkillList, { items: skills, repository, commitSha, canAnalyze: true, locale: "zh-CN" }));
     expect(html).not.toMatch(/全部解析|Analyze all|<progress/);
     expect(html).toContain('type="search"');
     expect(html).toContain("Read reports.");
@@ -142,7 +143,7 @@ describe("M3 reader", () => {
 
   test("renders a native Skill switcher with current status, sibling links and search above six entries", () => {
     const render = (items: SkillSummary[]) => renderToStaticMarkup(createElement(SkillSwitcher, {
-      items, repository, commitSha, currentSkillPath: "", canAnalyze: true,
+      items, repository, commitSha, currentSkillPath: "", canAnalyze: true, locale: "zh-CN",
     }));
     expect(render(skills.slice(0, 1))).toBe("");
     const html = render(skills);
@@ -227,7 +228,7 @@ describe("M3 reader", () => {
       { owner: "Example", repo: "Skills", canonicalCommitSha: "a".repeat(40), treeSha: "b".repeat(40), skillPath: "" },
       { id: "ana_1", lang: "zh-CN", pipelineVersion: "3", createdAt: new Date(), updatedAt: new Date(), durationMs: 5 },
     );
-    const degradedHtml = renderToStaticMarkup(createElement(ResultWorkspace, { result: resultForReader(degraded) }));
+    const degradedHtml = renderToStaticMarkup(createElement(ResultWorkspace, { result: resultForReader(degraded, undefined, "zh-CN"), locale: "zh-CN" }));
     expect(degradedHtml).toContain("<h2>文档章节大纲</h2>");
     expect(degradedHtml).not.toContain("执行流程（AI 总结）");
     expect(degradedHtml).toContain('class="pane-section overview-description"');
@@ -237,7 +238,7 @@ describe("M3 reader", () => {
     const distinct = { ...degraded, graph: { ...degraded.graph, overview: {
       ...degraded.graph.overview, triggers: { text: "When a report arrives.", citations: [] },
     } } };
-    const distinctHtml = renderToStaticMarkup(createElement(ResultWorkspace, { result: resultForReader(distinct) }));
+    const distinctHtml = renderToStaticMarkup(createElement(ResultWorkspace, { result: resultForReader(distinct, undefined, "zh-CN"), locale: "zh-CN" }));
     expect(distinctHtml).toContain(">用途<");
     expect(distinctHtml).toContain(">何时触发<");
 
@@ -252,7 +253,7 @@ describe("M3 reader", () => {
         },
       },
     };
-    const analyzedHtml = renderToStaticMarkup(createElement(ResultWorkspace, { result: resultForReader(analyzed) }));
+    const analyzedHtml = renderToStaticMarkup(createElement(ResultWorkspace, { result: resultForReader(analyzed, undefined, "zh-CN"), locale: "zh-CN" }));
     expect(analyzedHtml).toContain('class="desk"');
     expect(analyzedHtml).toContain(">用途<");
     expect(analyzedHtml).toContain(">何时触发<");
@@ -264,9 +265,9 @@ describe("M3 reader", () => {
     const textSection = analyzedHtml.split('<section class="text-flow result-strip"')[1]?.split("</section>")[0] ?? "";
     expect(textSection).not.toContain("<button");
 
-    const legacy = resultForReader({ ...analyzed, graph: { ...analyzed.graph, plainFlow: null } });
+    const legacy = resultForReader({ ...analyzed, graph: { ...analyzed.graph, plainFlow: null } }, undefined, "zh-CN");
     expect(legacy.graph.plainFlow?.steps.length).toBeGreaterThan(0);
-    const legacyHtml = renderToStaticMarkup(createElement(ResultWorkspace, { result: legacy }));
+    const legacyHtml = renderToStaticMarkup(createElement(ResultWorkspace, { result: legacy, locale: "zh-CN" }));
     expect(legacyHtml).toContain("<h2>执行流程（AI 总结）</h2>");
   });
 
@@ -279,8 +280,8 @@ describe("M3 reader", () => {
     const analyzed = buildDegradedResult(fs, "SKILL.md",
       { ...repository, canonicalCommitSha: commitSha, treeSha: oldCommit, skillPath: "" },
       { id: "footprint", lang: "zh-CN", pipelineVersion: "3", createdAt: new Date(), updatedAt: new Date(), durationMs: 0 });
-    const reader = resultForReader(analyzed, fs);
-    const html = renderToStaticMarkup(createElement(ResultWorkspace, { result: reader }));
+    const reader = resultForReader(analyzed, fs, "zh-CN");
+    const html = renderToStaticMarkup(createElement(ResultWorkspace, { result: reader, locale: "zh-CN" }));
 
     expect(reader.graph.files.map(({ estimatedTokens }) => estimatedTokens)).toEqual([2002, null]);
     expect(html).toContain('aria-label="技能概览"');
@@ -313,8 +314,8 @@ describe("M3 reader", () => {
     const analyzed = buildDegradedResult(fs, "SKILL.md",
       { ...repository, canonicalCommitSha: commitSha, treeSha: oldCommit, skillPath: "" },
       { id: "checklist", lang: "zh-CN", pipelineVersion: "3", createdAt: new Date(), updatedAt: new Date(), durationMs: 0 });
-    const reader = resultForReader(analyzed, fs);
-    const html = renderToStaticMarkup(createElement(ResultWorkspace, { result: reader }));
+    const reader = resultForReader(analyzed, fs, "zh-CN");
+    const html = renderToStaticMarkup(createElement(ResultWorkspace, { result: reader, locale: "zh-CN" }));
     expect(html).toContain('<details class="pane-section running-notes" open="">');
     expect(html).toContain("<h3>使用前准备</h3>");
     expect(html).toContain("<h3>风险标签</h3>");
@@ -328,8 +329,8 @@ describe("M3 reader", () => {
     expect(html).not.toMatch(/RAW_CITATION_ONLY|ORIGINAL_FILE_API_ONLY_LINE|未检测到风险规则命中/);
     expect(JSON.stringify(reader)).not.toMatch(/"quote"|RAW_CITATION_ONLY|ORIGINAL_FILE_API_ONLY_LINE/);
 
-    const noHits = resultForReader({ ...analyzed, graph: { ...analyzed.graph, risks: [] } }, fs);
-    const noHitsHtml = renderToStaticMarkup(createElement(ResultWorkspace, { result: noHits }));
+    const noHits = resultForReader({ ...analyzed, graph: { ...analyzed.graph, risks: [] } }, fs, "zh-CN");
+    const noHitsHtml = renderToStaticMarkup(createElement(ResultWorkspace, { result: noHits, locale: "zh-CN" }));
     expect(noHitsHtml).toContain("规则已扫描全部 2 个文本文件，未命中已知风险模式（静态检测不代表安全背书）");
   });
 });
@@ -338,7 +339,7 @@ describe("M3 reader", () => {
 
 describe("AnalysisTracker", () => {
   const tracker = (props: Partial<Parameters<typeof AnalysisTracker>[0]> = {}) =>
-    renderToStaticMarkup(createElement(AnalysisTracker, { progress: {}, language: "zh-CN", ...props }));
+    renderToStaticMarkup(createElement(AnalysisTracker, { progress: {}, locale: "zh-CN", ...props }));
 
   test("renders all eight stages and leaves them pending until explicit start", () => {
     const html = tracker({ ready: true, children: createElement("button", null, "开始解析") });
@@ -351,7 +352,7 @@ describe("AnalysisTracker", () => {
   });
 
   test("uses queued, joined, running and completed status from job progress", () => {
-    const queued = tracker({ language: "en", progress: { queued: { stage: "queued", status: "queued" } } });
+    const queued = tracker({ locale: "en", progress: { queued: { stage: "queued", status: "queued" } } });
     expect(queued).toContain("Queued");
     expect(queued).toContain('class="number" aria-hidden="true">00<small>/ 08</small>');
     const progress = {
@@ -375,7 +376,7 @@ describe("AnalysisTracker", () => {
 
 describe("PartialView", () => {
   test("shows the waiting state or a file selector and escaped entry-only source", () => {
-    const waiting = renderToStaticMarkup(createElement(PartialView));
+    const waiting = renderToStaticMarkup(createElement(PartialView, { locale: "zh-CN" }));
     expect(waiting).toContain("等待源文件");
     expect(waiting).toContain("读取源文件后，这里将显示文档内容。");
     expect(waiting).not.toContain("<select");
@@ -388,7 +389,7 @@ describe("PartialView", () => {
         { path: "scripts/tool.py", category: "script", size: 90, lines: 8, referenced: true, truncated: false },
       ],
     };
-    const html = renderToStaticMarkup(createElement(PartialView, { partial, language: "en" }));
+    const html = renderToStaticMarkup(createElement(PartialView, { partial, locale: "en" }));
     expect(html).toContain(">2 files<");
     expect(html).toContain('<option value="SKILL.md" selected="">SKILL.md</option>');
     expect(html).toContain('<option value="scripts/tool.py">scripts/tool.py</option>');

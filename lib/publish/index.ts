@@ -7,7 +7,7 @@ export function refreshPublishedResult(result: AnalysisResult, refreshHome = fal
   const repository = repoUrl(result.source.owner, result.source.repo);
   try {
     const paths = [repository, result.canonicalUrl];
-    if (refreshHome) paths.push("/", "/en");
+    if (refreshHome) paths.push("/", "/zh-CN");
     for (const path of paths) revalidatePath(path);
     if (refreshHome) revalidateTag("home-skills", "max");
     revalidateTag("analysis:" + result.analysisId, "max");

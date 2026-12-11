@@ -15,6 +15,7 @@ export async function readySkill(client: GitHubClient, entry: Extract<Awaited<Re
     canonicalUrl: treeUrl(input.owner, input.repo, input.commitSha, input.skillPath),
     analysisId: "analysisId" in entry ? entry.analysisId : undefined,
     error: "error" in entry ? entry.error : undefined,
+    errorCode: "errorCode" in entry ? entry.errorCode : undefined,
     skill: {
       name: cleanText(name, 100) || fallbackName(input, input.skillPath),
       description: cleanText(frontmatter?.description ?? "", 480),

@@ -18,11 +18,11 @@ export async function POST(request: Request) {
   try {
     const trigger = diagnoseAnalysisTrigger(request);
     if (!trigger.ok) {
-      throw new RequestError("FORBIDDEN", "此请求无法发起解析。", 403, { detail: trigger.reason });
+      throw new RequestError("FORBIDDEN", "This request could not start analysis.", 403, { detail: trigger.reason });
     }
     const raw = await request.json().catch(() => null);
     if (!raw || typeof raw !== "object") {
-      throw new RequestError("INVALID_TOKEN", "请求缺少有效解析令牌。", 403, { detail: "请求体为空或不是有效的 JSON 对象" });
+      throw new RequestError("INVALID_TOKEN", "The request is missing a valid analysis token.", 403, { detail: "The request body is empty or not a valid JSON object" });
     }
     const body = raw as Record<string, unknown>;
     target = {
@@ -33,14 +33,14 @@ export async function POST(request: Request) {
     };
     const input = schema.safeParse(raw);
     if (!input.success) {
-      const fields = input.error.issues.map((issue) => `${issue.path.join(".") || "请求体"}（${issue.message}）`).join("、");
-      throw new RequestError("INVALID_TOKEN", "请求缺少有效解析令牌。", 403, { detail: `请求参数校验不通过：${fields}` });
+      const fields = input.error.issues.map((issue) => `${issue.path.join(".") || "body"} (${issue.message})`).join(", ");
+      throw new RequestError("INVALID_TOKEN", "The request is missing a valid analysis token.", 403, { detail: `Request validation failed: ${fields}` });
     }
     const { token, retry, lang, ...validTarget } = input.data;
     target = validTarget;
     const verified = diagnoseAnalysisToken(token, validTarget);
     if (!verified.ok) {
-      throw new RequestError("INVALID_TOKEN", "解析令牌无效或已过期，请刷新页面。", 403, { detail: verified.reason });
+      throw new RequestError("INVALID_TOKEN", "The analysis token is invalid or expired. Refresh the page.", 403, { detail: verified.reason });
     }
     return noStoreJson(await analyze(validTarget, retry, undefined, { background: true, lang }));
   } catch (error) {

@@ -1,3 +1,5 @@
+import { getMessages, type Messages } from "@/lib/i18n";
+import type { UiLocale } from "@/lib/i18n/locale";
 import type { VirtualFS } from "@/lib/ingest/files";
 import { safePath } from "@/lib/routing/paths";
 import type { AnalysisResult } from "@/lib/schema/analysis";
@@ -41,25 +43,25 @@ export function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1).replace(/\.0$/, "")} MB`;
 }
 
-export function formatTokens(tokens: number, options?: { truncated?: boolean }): string {
+export function formatTokens(tokens: number, options?: { truncated?: boolean }, locale: UiLocale = "en"): string {
   const prefix = options?.truncated ? "≥ " : "";
+  const approx = locale === "zh-CN" ? "约 " : "~";
   if (tokens === 0) return prefix + "0";
-  if (tokens < 1000) return `${prefix}约 ${tokens}`;
-  return `${prefix}约 ${(tokens / 1000).toFixed(1).replace(/\.0$/, "")}k`;
+  if (tokens < 1000) return `${prefix}${approx}${tokens}`;
+  return `${prefix}${approx}${(tokens / 1000).toFixed(1).replace(/\.0$/, "")}k`;
 }
 
 function frontmatterText(value: unknown, fallback: string) {
   return (typeof value === "string" && value.trim()) || fallback.trim();
 }
 
-const diskLabels = { doc: "文档与入口", script: "脚本", config: "配置", asset: "资源与二进制" };
 const diskKeys = { entry: "doc", doc: "doc", script: "script", config: "config", asset: "asset", binary: "asset" } as const;
 
 function isAsset(file: SkillFile) {
   return file.category === "asset" || file.category === "binary";
 }
 
-function computeFootprint(graph: Graph, savedFiles?: VirtualFS) {
+function computeFootprint(graph: Graph, m: Messages, savedFiles?: VirtualFS) {
   const name = frontmatterText(graph.frontmatter.name, graph.overview.name);
   const description = frontmatterText(graph.frontmatter.description, graph.overview.description);
   const idleText = [name && `name: ${name}`, description && `description: ${description}`].filter(Boolean).join("\n");
@@ -98,7 +100,7 @@ function computeFootprint(graph: Graph, savedFiles?: VirtualFS) {
   const categories = (Object.keys(totals) as (keyof typeof totals)[])
     .filter((key) => totals[key].count > 0)
     .map((key) => ({
-      key, label: diskLabels[key], ...totals[key], ratio: totalBytes ? totals[key].bytes / totalBytes : 0,
+      key, label: m.result.footprint.diskLabels[key], ...totals[key], ratio: totalBytes ? totals[key].bytes / totalBytes : 0,
     }));
   return { idle: { tokens: estimateTextTokens(idleText) }, entry, maxContext,
     disk: { totalBytes, fileCount: graph.files.length, categories }, fileTokens };
@@ -151,7 +153,7 @@ function citedRange({ status, file, startLine, endLine }: Citation): CitationRan
   return status !== "invalid" && validRange(range) ? [range] : [];
 }
 
-function computePrerequisites(graph: Graph, savedFiles?: VirtualFS): Prerequisite[] {
+function computePrerequisites(graph: Graph, m: Messages, savedFiles?: VirtualFS): Prerequisite[] {
   const items = new Map<string, Prerequisite>();
   const add = (kind: Prerequisite["kind"], rawName: string, detail: string, citations: CitationRange[] = []) => {
     const name = rawName.trim();
@@ -177,7 +179,7 @@ function computePrerequisites(graph: Graph, savedFiles?: VirtualFS): Prerequisit
     const runtime = fromShebang ?? runtimePatterns.find(({ extension }) => extension?.test(file.path));
     if (runtime) {
       const range = { file: file.path, startLine: 1, endLine: 1 };
-      add("runtime", runtime.name, "运行脚本所需的环境", fromShebang && validRange(range) ? [range] : []);
+      add("runtime", runtime.name, m.prerequisites.runtimeShebang, fromShebang && validRange(range) ? [range] : []);
     }
   }
 
@@ -187,23 +189,23 @@ function computePrerequisites(graph: Graph, savedFiles?: VirtualFS): Prerequisit
     const ranges = citedRange(hit);
     if (!ranges.length) continue;
     for (const runtime of runtimePatterns) {
-      if (runtime.hit.test(hit.quote.trim())) add("runtime", runtime.name, "原文提及的运行环境", ranges);
+      if (runtime.hit.test(hit.quote.trim())) add("runtime", runtime.name, m.prerequisites.runtimeMentioned, ranges);
     }
   }
   for (const { name, description, citations } of graph.overview.dependencies) {
-    if (!isBuiltin(name.trim(), description)) add("package", name, "使用前确认已安装此依赖", citations.flatMap(citedRange));
+    if (!isBuiltin(name.trim(), description)) add("package", name, m.prerequisites.package, citations.flatMap(citedRange));
   }
   for (const hit of [...hitsByRule("api-key"), ...hitsByRule("network-credentials")]) {
     const ranges = citedRange(hit);
     if (!ranges.length) continue;
-    const names = hit.quote.match(/\b[A-Z][A-Z0-9_]*_(?:API_KEY|TOKEN|SECRET|KEY)\b/g) ?? ["外部 API Key / 凭据"];
-    for (const name of names) add("credential", name, "使用前确认已配置所需凭据", ranges);
+    const names = hit.quote.match(/\b[A-Z][A-Z0-9_]*_(?:API_KEY|TOKEN|SECRET|KEY)\b/g) ?? [m.prerequisites.credentialName];
+    for (const name of names) add("credential", name, m.prerequisites.credential, ranges);
   }
 
   const permissions = new Set<string>();
   const addPermission = (name: string, citations: CitationRange[]) => {
     permissions.add(name.trim().toLowerCase());
-    add("permission", name, "frontmatter 声明的可用工具", citations);
+    add("permission", name, m.prerequisites.permission, citations);
   };
   const declared = graph.frontmatter["allowed-tools"];
   const declaredNames = typeof declared === "string" ? declared.match(/[^\s,()]+(?:\([^)]*\))?/g) : declared;
@@ -220,8 +222,8 @@ function computePrerequisites(graph: Graph, savedFiles?: VirtualFS): Prerequisit
   }
   for (const { name, description, citations } of graph.overview.tools) {
     const path = name.trim().replace(/^\.\//, "");
-    if (!permissions.has(path.toLowerCase()) && (description === "引用的脚本" || scriptPaths.has(path))) {
-      add("script", path, "Skill 引用的本地脚本", citations.flatMap(citedRange));
+    if (!permissions.has(path.toLowerCase()) && (description === "referenced script" || scriptPaths.has(path))) {
+      add("script", path, m.prerequisites.script, citations.flatMap(citedRange));
     }
   }
   return [...items.values()];
@@ -242,10 +244,11 @@ function computeScanCoverage(files: Graph["files"]) {
   };
 }
 
-export function computeSkillMetrics({ graph }: AnalysisResult, savedFiles?: VirtualFS) {
+export function computeSkillMetrics({ graph }: AnalysisResult, savedFiles?: VirtualFS, locale: UiLocale = "en") {
+  const m = getMessages(locale);
   return {
-    footprint: computeFootprint(graph, savedFiles),
-    prerequisites: computePrerequisites(graph, savedFiles),
+    footprint: computeFootprint(graph, m, savedFiles),
+    prerequisites: computePrerequisites(graph, m, savedFiles),
     scanCoverage: computeScanCoverage(graph.files),
   };
 }

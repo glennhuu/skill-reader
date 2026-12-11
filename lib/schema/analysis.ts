@@ -27,6 +27,7 @@ export const GraphNode = z.object({
   tool: z.string().nullable(),
   subflowId: z.string().nullable(),
   riskRefs: z.array(z.string()),
+  branchHint: z.boolean().optional(),
 });
 
 export const GraphEdge = z.object({
@@ -103,7 +104,11 @@ export const SkillGraph = z.object({
     kind: z.enum(["link", "mention", "command"]),
   })),
   frontmatter: z.record(z.string(), z.unknown()),
-  warnings: z.array(z.object({ code: z.string(), message: z.string() })),
+  warnings: z.array(z.object({
+    code: z.string(),
+    message: z.string(),
+    params: z.record(z.string(), z.string()).optional(),
+  })),
 });
 
 export const AnalysisUsage = z.object({

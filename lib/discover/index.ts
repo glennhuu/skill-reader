@@ -57,7 +57,7 @@ export function parseFrontmatter(content: string, fallback: string) {
   let descriptionRange: [number, number] | null = null;
   let toolsRange: [number, number] | null = null;
   if (!/^---\s*$/.test(lines[0])) {
-    warnings.push({ code: "FRONTMATTER_MISSING", message: "SKILL.md 缺少 YAML frontmatter。" });
+    warnings.push({ code: "FRONTMATTER_MISSING", message: "SKILL.md has no YAML frontmatter." });
   } else {
     const end = lines.findIndex((line, index) => index > 0 && /^(---|\.\.\.)\s*$/.test(line));
     try {
@@ -82,14 +82,14 @@ export function parseFrontmatter(content: string, fallback: string) {
       descriptionRange = fieldRange("description");
       toolsRange = fieldRange("allowed-tools");
     } catch {
-      warnings.push({ code: "FRONTMATTER_INVALID", message: "SKILL.md 的 YAML frontmatter 无法读取。" });
+      warnings.push({ code: "FRONTMATTER_INVALID", message: "The YAML frontmatter in SKILL.md could not be parsed." });
     }
   }
   const suppliedName = typeof fields.name === "string" ? fields.name.trim() : "";
   const name = suppliedName || fallback;
   const description = typeof fields.description === "string" ? fields.description.trim() : "";
   if (!suppliedName && !warnings.length) {
-    warnings.push({ code: "NAME_MISSING", message: "frontmatter 未提供有效的 name，已使用目录名。" });
+    warnings.push({ code: "NAME_MISSING", message: "frontmatter has no valid name; the directory name is used." });
   }
   return { fields, name, description, warnings, endLine, descriptionRange, toolsRange };
 }
@@ -104,7 +104,7 @@ export function discoverFrontmatter(client: GitHubClient, repo: Repository, comm
   const fallback = fallbackName(repo, skill.skillPath);
   return frontmatters.get(JSON.stringify([client.cacheKey(repo), commitSha, skill.entry.path]), async () => {
     if (skill.entry.mode === "120000") {
-      return { ...parseFrontmatter("", fallback), warnings: [{ code: "UNSAFE_PATH", message: "Skill 入口是符号链接。" }] };
+      return { ...parseFrontmatter("", fallback), warnings: [{ code: "UNSAFE_PATH", message: "The Skill entry is a symbolic link." }] };
     }
     return parseFrontmatter(await readSkillEntry(client, repo, commitSha, skill.entry), fallback);
   });

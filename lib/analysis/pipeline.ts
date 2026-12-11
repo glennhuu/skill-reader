@@ -61,7 +61,7 @@ export async function runPipeline(fs: VirtualFS, entry: string, source: Options[
       note: "已降级为基础结构视图",
     }, error);
     hooks.error?.(code, error);
-    const warnings = [...base.graph.warnings, { code, message: "AI 解析失败，已为你展示基础结构" }];
+    const warnings = [...base.graph.warnings, { code, message: "AI analysis failed; showing the basic structure" }];
     return { ...base, graph: { ...base.graph, warnings }, meta: { ...base.meta, updatedAt: new Date().toISOString(),
       stats: { ...base.meta.stats, ...usage, durationMs: duration() } } };
   }

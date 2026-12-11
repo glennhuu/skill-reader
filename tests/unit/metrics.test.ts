@@ -44,10 +44,15 @@ describe("token and byte estimates", () => {
     expect(formatBytes(value)).toBe(expected);
   });
 
-  test.each([[0, "0"], [999, "约 999"], [1000, "约 1k"], [2350, "约 2.4k"]])("formats %i tokens as %s", (value, expected) => {
+  test.each([[0, "0"], [999, "~999"], [1000, "~1k"], [2350, "~2.4k"]])("formats %i tokens as %s", (value, expected) => {
     expect(formatTokens(value)).toBe(expected);
     expect(formatTokens(value, { truncated: false })).toBe(expected);
     expect(formatTokens(value, { truncated: true })).toBe(`≥ ${expected}`);
+  });
+
+  test("formats tokens with the Chinese approximate prefix for zh-CN", () => {
+    expect(formatTokens(999, undefined, "zh-CN")).toBe("约 999");
+    expect(formatTokens(2350, { truncated: true }, "zh-CN")).toBe("≥ 约 2.4k");
   });
 
   test.each([[1999, "light"], [2000, "medium"], [6000, "medium"], [6001, "heavy"]])(
@@ -77,7 +82,7 @@ describe("Skill metrics", () => {
     expect(footprint.idle.tokens).toBe(9);
     expect(footprint.entry).toEqual({ path: "SKILL.md", tokens: 4, level: "light", truncated: false });
     expect(footprint.maxContext).toEqual({ tokens: 14, truncated: true, referencedCount: 2 });
-    expect(formatTokens(footprint.maxContext.tokens, footprint.maxContext)).toBe("≥ 约 14");
+    expect(formatTokens(footprint.maxContext.tokens, footprint.maxContext)).toBe("≥ ~14");
     expect(footprint.fileTokens).toEqual({
       "SKILL.md": { tokens: 4, truncated: false },
       "guide.md": { tokens: 10, truncated: true },
@@ -89,10 +94,10 @@ describe("Skill metrics", () => {
     });
     expect(footprint.disk).toEqual({
       totalBytes: 2000, fileCount: 7, categories: [
-        { key: "doc", label: "文档与入口", count: 3, bytes: 1164, ratio: 0.582 },
-        { key: "script", label: "脚本", count: 1, bytes: 100, ratio: 0.05 },
-        { key: "config", label: "配置", count: 1, bytes: 16, ratio: 0.008 },
-        { key: "asset", label: "资源与二进制", count: 2, bytes: 720, ratio: 0.36 },
+        { key: "doc", label: "Docs & entry", count: 3, bytes: 1164, ratio: 0.582 },
+        { key: "script", label: "Scripts", count: 1, bytes: 100, ratio: 0.05 },
+        { key: "config", label: "Config", count: 1, bytes: 16, ratio: 0.008 },
+        { key: "asset", label: "Assets & binaries", count: 2, bytes: 720, ratio: 0.36 },
       ],
     });
   });
@@ -116,7 +121,7 @@ describe("Skill metrics", () => {
   test("omits empty disk categories and handles a file with zero bytes", () => {
     const result = storedResult(fileSystem(textFile("SKILL.md", "")));
     expect(computeSkillMetrics(result).footprint.disk).toEqual({
-      totalBytes: 0, fileCount: 1, categories: [{ key: "doc", label: "文档与入口", count: 1, bytes: 0, ratio: 0 }],
+      totalBytes: 0, fileCount: 1, categories: [{ key: "doc", label: "Docs & entry", count: 1, bytes: 0, ratio: 0 }],
     });
   });
 
@@ -171,7 +176,7 @@ describe("Skill metrics", () => {
       name: "Deno", citations: [{ file: "worker.ts", startLine: 1, endLine: 1 }],
     }));
     expect(prerequisites).toContainEqual(expect.objectContaining({
-      name: "外部 API Key / 凭据", citations: [{ file: "SKILL.md", startLine: 4, endLine: 4 }],
+      name: "External API key / credential", citations: [{ file: "SKILL.md", startLine: 4, endLine: 4 }],
     }));
   });
 

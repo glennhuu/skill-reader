@@ -16,7 +16,7 @@ export async function readAnalysisFile(id: string, path: string, options: {
 } = {}) {
   const db = options.db ?? getDatabase();
   const row = getAnalysisFile(id, path, db);
-  if (!row) throw new RequestError("FILE_NOT_FOUND", "找不到此文件。", 404);
+  if (!row) throw new RequestError("FILE_NOT_FOUND", "This file was not found.", 404);
   const { size, sha256, kind, content, truncated } = row;
   if (content !== null || !sha256.startsWith("git:") || (kind === "binary" && extname(path) !== "")) {
     return { path, size, sha256, kind, content, truncated };
@@ -32,7 +32,7 @@ export async function readAnalysisFile(id: string, path: string, options: {
   let pending = reads.get(key);
   if (!pending) {
     const analysis = getAnalysis(id, db);
-    if (!analysis) throw new RequestError("FILE_NOT_FOUND", "找不到此文件。", 404);
+    if (!analysis) throw new RequestError("FILE_NOT_FOUND", "This file was not found.", 404);
     const { owner, repo, canonicalCommitSha, skillPath } = analysis;
     const repoPath = skillPath ? `${skillPath}/${path}` : path;
     let streamedSize = 0;

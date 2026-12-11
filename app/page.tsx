@@ -1,15 +1,16 @@
 import type { Metadata } from "next";
 
 import { Home } from "@/components/reader/home";
-import { homeCopy } from "@/components/reader/home-copywriting";
+import { messages } from "@/lib/i18n";
 
 export const revalidate = 3600;
 
 export const metadata: Metadata = {
-  title: homeCopy.zh.title,
-  description: homeCopy.zh.description,
+  title: messages.en.home.title,
+  description: messages.en.home.description,
+  alternates: { languages: { en: "/", "zh-CN": "/zh-CN" } },
 };
 
 export default function HomePage() {
-  return <Home lang="zh" />;
+  return <Home locale="en" />;
 }

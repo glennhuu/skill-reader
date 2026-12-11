@@ -126,7 +126,7 @@ function splitBlocks(blocks: DocumentBlock[], sections: Set<number>, target: num
 }
 
 export function planExtraction(fs: VirtualFS, structure: SkillStructure, graph: Graph, entry: string,
-  budget = DEFAULT_INPUT_BUDGET, lang = "zh-CN") {
+  budget = DEFAULT_INPUT_BUDGET, lang = "en") {
   const systemCost = estimateTokens(systemPrompt(lang));
   const content = fs.files.get(entry)!.content!;
   const mainBlocks = segmentBlocks(entry, content, "B");
