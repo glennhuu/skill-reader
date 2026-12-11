@@ -1,30 +1,71 @@
-<p align="center">
-  <img src="./docs/assets/hero.svg" width="100%" alt="Skill Reader — Turn any GitHub SKILL.md into a clear flowchart, token budget, and risk check">
-</p>
+<div align="center">
 
-**Skill Reader** turns any GitHub `SKILL.md` into an interactive flowchart, context token budget, and risk report. Built for Claude Code, Codex, Gemini CLI, and compatible agents, it lets you inspect what a skill actually does—and verify every claim against cited source lines—before installing it.
+<img src="./docs/assets/hero.svg" width="100%" alt="Skill Reader — Turn any GitHub SKILL.md into a clear flowchart, token budget, and risk check">
 
-## Features
+<h1>Skill Reader</h1>
 
-- **Interactive Execution Flowchart** — Transforms prose instructions and referenced docs into a branching workflow graph with decision diamonds, expandable subflows, and a plain-language walkthrough.
-- **Line-Cited Reader Studio** — Click any flowchart node, input/output field, prerequisite, or risk badge to jump straight to the exact file and line range in `SKILL.md`, `references/*`, or `scripts/*`.
-- **Three-Tier Token & Footprint Budget** — Estimates context window cost across **Idle** (always-loaded frontmatter), **Entry** (`SKILL.md` on activation), and **Max Context** (all referenced files), alongside disk composition.
-- **Hybrid Static + AI Risk Scanning** — Flags destructive commands, privilege escalation, credential or `.env` access, remote shell execution, and outbound uploads across Markdown, scripts, dependencies, and `allowed-tools`.
-- **Multi-Skill Repo Discovery** — Accepts full GitHub URLs or `owner/repo` shorthand, auto-discovers every skill inside multi-skill collections, and pins each analysis to an immutable commit SHA.
-- **Zero-Key Fallback & Prompt Isolation** — Runs out of the box in deterministic static mode without an LLM key, isolates untrusted skill files against prompt injection, and offers both English (`/en`) and Chinese (`/`) interfaces.
+**Read a skill before you install it.**
 
-## How It Works
+Skill Reader turns any GitHub `SKILL.md` into an interactive flowchart, a context token budget, and a risk report.<br/>
+Built for Claude Code, Codex, Gemini CLI, and compatible agents — every claim is verifiable against cited source lines.
 
-1. **Resolve** — Pins a GitHub repository, branch, or nested skill path to its canonical commit and directory tree SHA.
-2. **Parse & Scan** — Extracts YAML frontmatter, Markdown AST blocks, cross-file references, token budgets, and deterministic risk signals.
-3. **Extract *(Optional)*** — Streams structured, block-cited workflow graphs from OpenAI- or Anthropic-compatible models.
-4. **Validate & Cache** — Verifies every graph edge and line citation before caching the result in local SQLite.
+**English** · [简体中文](./README.zh-CN.md) · [Feedback](https://github.com/GlennHuu/skill-reader/issues)
 
-## Quick Start
+</div>
 
-Requires **Node.js 24.x** and **pnpm 10**:
+## ✨ Features
 
-```sh
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <b>🗺 Interactive Execution Flowchart</b><br/>
+      Automatically parses the prose instructions and referenced documents in <code>SKILL.md</code> into a branching workflow graph with expandable subflows and plain-language summaries, presenting the skill's complete execution path.
+    </td>
+    <td width="50%" valign="top">
+      <b>📎 Line-Level Source Tracing</b><br/>
+      Every node, field, prerequisite, and risk annotation traces back to the exact file and line range in <code>SKILL.md</code>, <code>references/*</code>, or <code>scripts/*</code>, ensuring each conclusion is fully verifiable.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <b>🧮 Usage Cost Estimation</b><br/>
+      Quantifies context cost in tokens across three tiers — <b>Idle</b> (persistent frontmatter metadata), <b>Entry</b> (<code>SKILL.md</code> upon activation), and <b>Max Context</b> (all referenced files) — alongside disk usage statistics.
+    </td>
+    <td width="50%" valign="top">
+      <b>🛡 Hybrid Static + AI Risk Scanning</b><br/>
+      Combines deterministic rules with AI semantic analysis to inspect Markdown documents, scripts, dependencies, and <code>allowed-tools</code> declarations, flagging destructive commands, privilege escalation, credential and <code>.env</code> access, remote shell execution, and data exfiltration.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <b>🔍 Multi-Skill Repo Discovery</b><br/>
+      Accepts full GitHub URLs or <code>owner/repo</code> shorthand, enumerates every skill within multi-skill collections, and anchors each analysis to an immutable commit SHA for reproducible, traceable results.
+    </td>
+    <td width="50%" valign="top">
+      <b>🔌 No AI Key Required</b><br/>
+      Runs out of the box in deterministic static-analysis mode without an LLM API key, treats untrusted skill files as data to defend against prompt injection, and ships with English (<code>/en</code>) and Chinese (<code>/</code>) interfaces.
+    </td>
+  </tr>
+</table>
+
+## ⚙️ How It Works
+
+**1. Resolve**: Pins a GitHub repository, branch, or nested skill path to its canonical commit and directory tree SHA.
+
+**2. Parse & Scan**: Extracts YAML frontmatter, Markdown AST blocks, cross-file references, token budgets, and deterministic risk signals.
+
+**3. Extract *(Optional)***: Streams structured, block-cited workflow graphs from OpenAI- or Anthropic-compatible models.
+
+**4. Validate & Cache**: Verifies every graph edge and line citation before caching the result in local SQLite.
+
+## 🛳 Quick Start
+
+> Before installing, make sure your machine meets the following minimum requirements:
+>
+> - Node.js >= 24.x
+> - pnpm >= 10
+
+```bash
 corepack enable pnpm
 pnpm install --frozen-lockfile
 cp .env.example .env.local
@@ -32,15 +73,49 @@ pnpm db:migrate
 pnpm dev
 ```
 
-Open `http://localhost:3000/en` (English) or `http://localhost:3000` (Chinese). Add `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` in `.env.local` to enable AI flowchart extraction—see [`.env.example`](.env.example) for all options.
+Open `http://localhost:3000/en` (English) or `http://localhost:3000` (Chinese). Add `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` in `.env.local` to enable AI flowchart extraction — see [`.env.example`](.env.example) for all options.
 
-Or run with **Docker Compose**:
+<details>
+<summary>Or run with Docker Compose</summary>
 
-```sh
+```bash
 cp .env.example .env
 docker compose up --build
 ```
 
-## License
+</details>
 
-[Apache License 2.0](LICENSE)
+## ⌨️ Development
+
+```bash
+$ git clone https://github.com/GlennHuu/skill-reader.git
+$ cd skill-reader
+$ pnpm install --frozen-lockfile
+$ pnpm db:migrate
+$ pnpm dev
+```
+
+Useful commands:
+
+```bash
+$ pnpm lint        # ESLint
+$ pnpm typecheck   # tsc --noEmit
+$ pnpm test        # Vitest unit tests
+$ pnpm test:e2e    # Playwright e2e tests
+```
+
+```text
+skill-reader/
+├── app/            # Next.js App Router: pages (/, /en, /github/[...]) and API routes
+├── components/     # React Flow chart and Reader Studio UI
+├── lib/            # Core pipeline: discover, ingest, structure, risk, graph, llm, validate
+├── drizzle/        # SQLite schema migrations (Drizzle ORM)
+├── scripts/        # migrate / reanalyze / seed CLI helpers
+├── tests/          # Vitest unit tests + Playwright e2e
+└── docs/assets/    # README hero image
+```
+
+## 📝 License
+
+Copyright © 2026 [GlennHu](https://github.com/GlennHuu). <br />
+This project is [Apache License 2.0](./LICENSE) licensed.
