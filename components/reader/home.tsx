@@ -43,11 +43,11 @@ export async function Home({ locale }: { locale: UiLocale }) {
       <div className="home-wrap home-bar-inner">
         <Link href={homePathFor(locale)}><Brand /></Link>
         <nav aria-label={copy.navigation}>
+          <LanguageSwitch locale={locale} />
           <a className="home-github" href={projectUrl} aria-label={copy.project} title={copy.project}
             rel="noopener noreferrer nofollow">
             <Icon name="github" />
           </a>
-          <LanguageSwitch locale={locale} />
         </nav>
       </div>
     </header>

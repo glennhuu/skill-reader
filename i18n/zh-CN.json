@@ -48,7 +48,7 @@
     "workflow": {
       "heading": "沿着流程图读懂 Skill",
       "intro": "从输入到产物，看清每个条件会把任务带到哪一步。",
-      "example": "Word 文档审阅",
+      "example": "Skill 解析: Word 文档审阅",
       "diagram": "输入草稿 DOCX，定位批注。有修订时比对修订记录，无修订时审阅批注，最后输出已审阅的 DOCX。",
       "input": "输入文件",
       "draft": "草稿 DOCX",

@@ -48,7 +48,7 @@
     "workflow": {
       "heading": "Read a Skill as a flowchart",
       "intro": "Follow the input through each branch to see what the Skill produces.",
-      "example": "Word document review",
+      "example": "Skill analysis: word document review ",
       "diagram": "Start with a draft DOCX and find comments. If there are tracked changes, compare revisions. Otherwise, review comments. Save the reviewed DOCX.",
       "input": "Input file",
       "draft": "Draft DOCX",
