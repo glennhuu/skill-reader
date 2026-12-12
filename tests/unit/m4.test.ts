@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createElement } from "react";
@@ -6,6 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { diversifyFeatured } from "../../components/reader/home";
 import { LanguageSwitch } from "../../components/reader/home-form";
 import { mockModel } from "../../eval/mock";
 import { seedList, seedSkill } from "../../lib/analysis/seed";
@@ -117,4 +118,23 @@ it("seeds from the default ref, reuses identical tree content, and promotes only
   expect(getAnalysis(first.analysisId, db)).toMatchObject({ featured: true });
   expect(mock.stats.calls).toBe(calls);
   expect(db.select().from(analyses).all()).toHaveLength(1);
+});
+
+it("keeps curated seed skills valid and diversifies homepage featured picks across repositories", () => {
+  const seeds = seedList.parse(JSON.parse(readFileSync("seeds/skills.json", "utf8")));
+  const featured = seeds.filter((seed) => seed.featured);
+  expect(featured).toHaveLength(6);
+  expect(new Set(featured.map(({ owner, repo }) => `${owner}/${repo}`.toLowerCase())).size).toBeGreaterThanOrEqual(4);
+
+  const items = [
+    { path: "/github/anthropics/skills/tree/a/skills/docx", name: "docx" },
+    { path: "/github/anthropics/skills/tree/a/skills/pdf", name: "pdf" },
+    { path: "/github/anthropics/skills/tree/a/skills/skill-creator", name: "skill-creator" },
+    { path: "/github/garrytan/gstack/tree/b/ship", name: "gstack-ship" },
+    { path: "/github/obra/superpowers/tree/c/skills/brainstorming", name: "brainstorming" },
+    { path: "/github/nextlevelbuilder/ui-ux-pro-max-skill/tree/d/.claude/skills/ui-ux-pro-max", name: "ui-ux-pro-max" },
+  ];
+  expect(diversifyFeatured(items, 6).map((item) => item.name)).toEqual([
+    "docx", "gstack-ship", "brainstorming", "ui-ux-pro-max", "pdf", "skill-creator",
+  ]);
 });

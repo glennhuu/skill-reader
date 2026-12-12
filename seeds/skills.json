@@ -1,7 +1,10 @@
 [
+  { "owner": "anthropics", "repo": "skills", "skillPath": "skills/xlsx", "featured": false },
+  { "owner": "anthropics", "repo": "skills", "skillPath": "skills/pptx", "featured": false },
   { "owner": "anthropics", "repo": "skills", "skillPath": "skills/pdf", "featured": true },
   { "owner": "anthropics", "repo": "skills", "skillPath": "skills/docx", "featured": true },
-  { "owner": "anthropics", "repo": "skills", "skillPath": "skills/xlsx", "featured": true },
-  { "owner": "anthropics", "repo": "skills", "skillPath": "skills/pptx", "featured": true },
-  { "owner": "anthropics", "repo": "skills", "skillPath": "skills/skill-creator", "featured": true }
+  { "owner": "anthropics", "repo": "skills", "skillPath": "skills/skill-creator", "featured": true },
+  { "owner": "nextlevelbuilder", "repo": "ui-ux-pro-max-skill", "skillPath": ".claude/skills/ui-ux-pro-max", "featured": true },
+  { "owner": "garrytan", "repo": "gstack", "skillPath": "ship", "featured": true },
+  { "owner": "obra", "repo": "superpowers", "skillPath": "skills/brainstorming", "featured": true }
 ]
