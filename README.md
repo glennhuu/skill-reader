@@ -43,7 +43,7 @@ Built for Claude Code, Codex, Gemini CLI, and compatible agents — every claim 
     </td>
     <td width="50%" valign="top">
       <b>🔌 No AI Key Required</b><br/>
-      Runs out of the box in deterministic static-analysis mode without an LLM API key, treats untrusted skill files as data to defend against prompt injection, and ships with English (<code>/</code>) and Chinese (<code>/zh-CN</code>) interfaces, auto-detecting the browser language.
+      Runs out of the box in deterministic static-analysis mode without an LLM API key and treats untrusted skill files as data to defend against prompt injection.
     </td>
   </tr>
 </table>
@@ -77,7 +77,7 @@ pnpm db:migrate
 pnpm dev
 ```
 
-Open `http://localhost:3000` (English) or `http://localhost:3000/zh-CN` (Chinese). Add `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` in `.env.local` to enable AI flowchart extraction — see [`.env.example`](.env.example) for all options.
+Open `http://localhost:3000`. Add `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` in `.env.local` to enable AI flowchart extraction — see [`.env.example`](.env.example) for all options.
 
 <details>
 <summary>Or run with Docker Compose</summary>

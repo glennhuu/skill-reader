@@ -43,7 +43,7 @@ Skill Reader 把任意 GitHub `SKILL.md` 变成交互式流程图、上下文 To
     </td>
     <td width="50%" valign="top">
       <b>🔌 支持免 AI 密钥使用</b><br/>
-      无需配置 LLM API Key 即可以确定性静态分析模式开箱运行；分析过程中将技能文件视为不可信数据，有效防御提示词注入攻击；提供英文（<code>/</code>）与中文（<code>/zh-CN</code>）双语界面，并自动检测浏览器语言。
+      无需配置 LLM API Key 即可以确定性静态分析模式开箱运行；分析过程中将技能文件视为不可信数据，有效防御提示词注入攻击。
     </td>
   </tr>
 </table>
@@ -77,7 +77,7 @@ pnpm db:migrate
 pnpm dev
 ```
 
-打开 `http://localhost:3000`（英文）或 `http://localhost:3000/zh-CN`（中文）。在 `.env.local` 中配置 `OPENAI_API_KEY` 或 `ANTHROPIC_API_KEY` 即可启用 AI 流程图抽取 —— 全部配置项见 [`.env.example`](.env.example)。
+打开 `http://localhost:3000`。在 `.env.local` 中配置 `OPENAI_API_KEY` 或 `ANTHROPIC_API_KEY` 即可启用 AI 流程图抽取 —— 全部配置项见 [`.env.example`](.env.example)。
 
 <details>
 <summary>或使用 Docker Compose 运行</summary>
