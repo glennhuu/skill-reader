@@ -692,8 +692,8 @@ body:has(> .analysis-navigation-preview) { overflow: hidden; }
   --right-size: clamp(265px, 24vw, 376px);
   display: grid;
   grid-template-columns: var(--left-size) minmax(0, 1fr) var(--right-size);
-  min-height: clamp(500px, 65vh, 750px);
-  height: clamp(500px, 65vh, 750px);
+  min-height: clamp(600px, calc(65vh + 100px), 850px);
+  height: clamp(600px, calc(65vh + 100px), 850px);
   border: 1px solid #c8d6cb;
   border-radius: 14px;
   overflow: hidden;
