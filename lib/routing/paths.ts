@@ -56,3 +56,42 @@ export function isBelow(path: string, directory: string) {
 export function directoryOf(path: string) {
   return path.split("/").slice(0, -1).join("/");
 }
+
+const reservedShortcutOwners = new Set(["api", "en", "github", "home", "sitemaps", "zh-cn"]);
+
+export function shortcutMirrorUrl(pathname: string): string | null {
+  if (!pathname.startsWith("/") || pathname.length > 4096) return null;
+  const trimmed = pathname.slice(1).replace(/\/+$/, "");
+  if (!trimmed) return null;
+  const rawPieces = trimmed.split("/");
+  if (rawPieces.some((part) => !part)) return null;
+
+  let pieces: string[];
+  try {
+    pieces = rawPieces.map(decodeURIComponent);
+  } catch {
+    return null;
+  }
+
+  const [owner, rawRepo, mode, ...tail] = pieces;
+  if (!owner || !/^[a-z0-9]/i.test(owner) || reservedShortcutOwners.has(owner.toLowerCase()) || !isRepositorySlug(owner)) {
+    return null;
+  }
+  const repo = rawRepo?.replace(/\.git$/i, "");
+  if (!repo || !isRepositorySlug(repo)) return null;
+
+  if (pieces.length === 2) return repoUrl(owner, repo);
+  if (mode === "tree") {
+    if (tail.length < 1 || tail.some((part) => !part || !safePath(part)) || tail.slice(1).some((part) => part.includes("/"))) {
+      return null;
+    }
+    return `${repoUrl(owner, repo)}/tree/${tail.map(encodeURIComponent).join("/")}`;
+  }
+  if (mode === "blob") {
+    if (tail.length < 2 || tail.some((part) => !part || !safePath(part)) || tail.slice(1).some((part) => part.includes("/"))) {
+      return null;
+    }
+    return blobUrl(owner, repo, tail);
+  }
+  return null;
+}

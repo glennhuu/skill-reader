@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { isCrawler } from "@/lib/analysis/token";
 import { findAlias, knownRepository } from "@/lib/db/results";
 import { homeLanguageHeader, negotiateLocale, prefersChinese, uiLocaleCookie, uiLocaleHeader } from "@/lib/i18n/locale";
-import { fullSha, isRepositorySlug, repoUrl, treeParamsHeader, treeUrl, validateTreeParams } from "@/lib/routing/paths";
+import { fullSha, isRepositorySlug, repoUrl, shortcutMirrorUrl, treeParamsHeader, treeUrl, validateTreeParams } from "@/lib/routing/paths";
 
 export function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
@@ -27,6 +27,13 @@ export function proxy(request: NextRequest) {
       return NextResponse.redirect(new URL("/zh-CN" + search, request.url), 302);
     }
     return NextResponse.next({ request: { headers } });
+  }
+  if (!pathname.startsWith("/github/")) {
+    if (request.method === "GET" || request.method === "HEAD") {
+      const target = shortcutMirrorUrl(pathname);
+      if (target) return NextResponse.redirect(new URL(target, request.url), 301);
+    }
+    return NextResponse.next();
   }
   headers.set(uiLocaleHeader, negotiateLocale(cookieLocale, request.headers.get("accept-language")));
 
@@ -73,5 +80,15 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/", "/en", "/zh-CN", "/github/:owner/:repo", "/github/:owner/:repo/tree/:path*", "/github/:owner/:repo/blob/:path*"],
+  matcher: [
+    "/",
+    "/en",
+    "/zh-CN",
+    "/github/:owner/:repo",
+    "/github/:owner/:repo/tree/:path*",
+    "/github/:owner/:repo/blob/:path*",
+    "/:owner/:repo",
+    "/:owner/:repo/tree/:path*",
+    "/:owner/:repo/blob/:path*",
+  ],
 };

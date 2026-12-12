@@ -1,9 +1,11 @@
+import { NextRequest } from "next/server";
 import { describe, expect, it, vi } from "vitest";
 
 import { GitHubClient } from "../../lib/github/client";
 import { normalizeGitHubTarget, resolveRouteRef } from "../../lib/routing/github";
 import { parseGitHubInput } from "../../lib/routing/input";
-import { blobUrl, mirrorUrlForTarget, treeUrl } from "../../lib/routing/paths";
+import { blobUrl, mirrorUrlForTarget, shortcutMirrorUrl, treeUrl } from "../../lib/routing/paths";
+import { proxy } from "../../proxy";
 
 const sha = "abc1234" + "e".repeat(33);
 const repo = { owner: "ExampleOrg", repo: "SkillBox" };
@@ -94,5 +96,60 @@ describe("GitHub target", () => {
     expect(request.mock.calls.map(([url]) => new URL(String(url)).pathname)).toEqual([
       "/repos/ExampleOrg/SkillBox", "/repos/ExampleOrg/SkillBox/commits/main",
     ]);
+  });
+
+  it.each([
+    ["/obra/superpowers", "/github/obra/superpowers"],
+    ["/obra/superpowers/", "/github/obra/superpowers"],
+    ["/obra/superpowers.git", "/github/obra/superpowers"],
+    ["/obra/superpowers/tree/main", "/github/obra/superpowers/tree/main"],
+    ["/obra/superpowers/tree/main/skills/brainstorming", "/github/obra/superpowers/tree/main/skills/brainstorming"],
+    ["/nextlevelbuilder/ui-ux-pro-max-skill/tree/main/.claude/skills/ui-ux-pro-max",
+      "/github/nextlevelbuilder/ui-ux-pro-max-skill/tree/main/.claude/skills/ui-ux-pro-max"],
+    ["/ExampleOrg/SkillBox/tree/feature%2Fx/My%20Skill", "/github/ExampleOrg/SkillBox/tree/feature%2Fx/My%20Skill"],
+    ["/ExampleOrg/SkillBox/blob/feature%2Fx/My%20Skill/SKILL.md", "/github/ExampleOrg/SkillBox/blob/feature%2Fx/My%20Skill/SKILL.md"],
+  ])("maps domain-swap shortcut %s to %s", (pathname, expected) => {
+    expect(shortcutMirrorUrl(pathname)).toBe(expected);
+  });
+
+  it.each([
+    "/", "/en", "/zh-CN", "/zh-CN/foo", "/api/health", "/api/analyses/123",
+    "/github/anthropics", "/home/flow.svg", "/sitemaps/static.xml",
+    "/_next/image", "/.well-known/security.txt", "/a-page-that-does-not-exist",
+    "/obra/superpowers/issues", "/obra/superpowers/tree", "/obra/superpowers/blob/main",
+    "/obra/superpowers/tree/main/%2e%2e/secret", "/obra/.git", "/foo%2Fbar/repo", "/obra//superpowers",
+  ])("ignores non-shortcut or reserved path %s", (pathname) => {
+    expect(shortcutMirrorUrl(pathname)).toBeNull();
+  });
+
+  it("redirects GitHub URL-swap shortcuts in proxy while passing reserved and non-GET requests through", () => {
+    const repoRes = proxy(new NextRequest("https://readskill.app/obra/superpowers?tab=readme-ov-file"));
+    expect(repoRes.status).toBe(301);
+    expect(repoRes.headers.get("location")).toBe("https://readskill.app/github/obra/superpowers");
+
+    const treeRes = proxy(new NextRequest("https://readskill.app/garrytan/gstack/tree/main/ship"));
+    expect(treeRes.status).toBe(301);
+    expect(treeRes.headers.get("location")).toBe("https://readskill.app/github/garrytan/gstack/tree/main/ship");
+
+    const blobRes = proxy(new NextRequest("https://readskill.app/obra/superpowers/blob/main/skills/brainstorming/SKILL.md", {
+      method: "HEAD",
+    }));
+    expect(blobRes.status).toBe(301);
+    expect(blobRes.headers.get("location")).toBe("https://readskill.app/github/obra/superpowers/blob/main/skills/brainstorming/SKILL.md");
+
+    const postRes = proxy(new NextRequest("https://readskill.app/obra/superpowers", { method: "POST" }));
+    expect(postRes.status).toBe(200);
+    expect(postRes.headers.get("location")).toBeNull();
+
+    for (const url of [
+      "https://readskill.app/api/health",
+      "https://readskill.app/home/flow.svg",
+      "https://readskill.app/sitemaps/static.xml",
+      "https://readskill.app/zh-CN/unknown",
+    ]) {
+      const res = proxy(new NextRequest(url));
+      expect(res.status).toBe(200);
+      expect(res.headers.get("location")).toBeNull();
+    }
   });
 });
