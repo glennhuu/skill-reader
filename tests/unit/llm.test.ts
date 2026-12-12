@@ -196,18 +196,25 @@ describe("provider adapters", () => {
       },
     }), { headers: { "Content-Type": "text/event-stream" } });
 
-    const openaiFetcher = vi.fn<typeof fetch>(async () => sse([
-      { delay: 12, text: 'data: {"choices":[{"delta":{"content":"{\\"title\\":\\"no"}}]}\n\n' },
-      { delay: 12, text: 'data: {"choices":[{"delta":{"content":"te\\",\\"nullable\\":null}"},"finish_reason":"stop"}]}\n\n' },
-      { delay: 12, text: 'data: {"choices":[],"usage":{"prompt_tokens":19,"completion_tokens":7}}\n\ndata: [DONE]\n\n' },
-    ]));
-    // Total duration ~36ms exceeds LLM_TIMEOUT_MS=25, but each gap is <25ms so idle timeout resets cleanly.
-    const openaiProvider = createProvider({ ...env, LLM_TIMEOUT_MS: 25 }, openaiFetcher)!;
-    expect(await openaiProvider.generate(call)).toEqual({ data: payload, usage: { inputTokens: 19, outputTokens: 7 } });
-    expect(JSON.parse(String(openaiFetcher.mock.calls[0][1]?.body))).toMatchObject({
-      stream: true,
-      stream_options: { include_usage: true },
-    });
+    vi.useFakeTimers();
+    try {
+      const openaiFetcher = vi.fn<typeof fetch>(async () => sse([
+        { delay: 60, text: 'data: {"choices":[{"delta":{"content":"{\\"title\\":\\"no"}}]}\n\n' },
+        { delay: 60, text: 'data: {"choices":[{"delta":{"content":"te\\",\\"nullable\\":null}"},"finish_reason":"stop"}]}\n\n' },
+        { delay: 60, text: 'data: {"choices":[],"usage":{"prompt_tokens":19,"completion_tokens":7}}\n\ndata: [DONE]\n\n' },
+      ]));
+      // Total duration 180ms exceeds LLM_TIMEOUT_MS=100, but each 60ms gap is <100ms so idle timeout resets cleanly.
+      const openaiProvider = createProvider({ ...env, LLM_TIMEOUT_MS: 100 }, openaiFetcher)!;
+      const pending = openaiProvider.generate(call);
+      await vi.advanceTimersByTimeAsync(180);
+      expect(await pending).toEqual({ data: payload, usage: { inputTokens: 19, outputTokens: 7 } });
+      expect(JSON.parse(String(openaiFetcher.mock.calls[0][1]?.body))).toMatchObject({
+        stream: true,
+        stream_options: { include_usage: true },
+      });
+    } finally {
+      vi.useRealTimers();
+    }
 
     const anthropicFetcher = vi.fn<typeof fetch>(async () => sse([
       { text: 'event: message_start\ndata: {"type":"message_start","message":{"usage":{"input_tokens":33,"output_tokens":1}}}\n\n' },

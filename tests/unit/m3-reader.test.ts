@@ -273,7 +273,7 @@ describe("M3 reader", () => {
       },
     };
     const analyzedHtml = renderToStaticMarkup(createElement(ResultWorkspace, { result: resultForReader(analyzed, undefined, "zh-CN"), locale: "zh-CN" }));
-    expect(analyzedHtml).toContain('class="desk"');
+    expect(analyzedHtml).toContain('class="desk right-folded"');
     expect(analyzedHtml).toContain(">用途<");
     expect(analyzedHtml).toContain(">何时触发<");
     expect(analyzedHtml).not.toContain(">功能说明<");
