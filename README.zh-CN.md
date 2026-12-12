@@ -101,26 +101,6 @@ $ pnpm db:migrate
 $ pnpm dev
 ```
 
-常用命令：
-
-```bash
-$ pnpm lint        # ESLint 检查
-$ pnpm typecheck   # tsc --noEmit 类型检查
-$ pnpm test        # Vitest 单元测试
-$ pnpm test:e2e    # Playwright 端到端测试
-```
-
-```text
-skill-reader/
-├── app/            # Next.js App Router：页面（/、/zh-CN、/github/[...]）与 API 路由
-├── components/     # React Flow 流程图与阅读工作台 UI
-├── lib/            # 核心流水线：discover、ingest、structure、risk、graph、llm、validate
-├── drizzle/        # SQLite 表结构迁移（Drizzle ORM）
-├── scripts/        # migrate / reanalyze / seed 命令行脚本
-├── tests/          # Vitest 单元测试 + Playwright 端到端测试
-└── docs/assets/    # README hero 图与截图
-```
-
 ## 📝 许可证
 
 本项目采用 [Apache License 2.0](./LICENSE) 许可。

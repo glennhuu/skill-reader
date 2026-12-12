@@ -101,26 +101,6 @@ $ pnpm db:migrate
 $ pnpm dev
 ```
 
-Useful commands:
-
-```bash
-$ pnpm lint        # ESLint
-$ pnpm typecheck   # tsc --noEmit
-$ pnpm test        # Vitest unit tests
-$ pnpm test:e2e    # Playwright e2e tests
-```
-
-```text
-skill-reader/
-├── app/            # Next.js App Router: pages (/, /zh-CN, /github/[...]) and API routes
-├── components/     # React Flow chart and Reader Studio UI
-├── lib/            # Core pipeline: discover, ingest, structure, risk, graph, llm, validate
-├── drizzle/        # SQLite schema migrations (Drizzle ORM)
-├── scripts/        # migrate / reanalyze / seed CLI helpers
-├── tests/          # Vitest unit tests + Playwright e2e
-└── docs/assets/    # README hero image and screenshots
-```
-
 ## 📝 License
 
 This project is [Apache License 2.0](./LICENSE) licensed.
