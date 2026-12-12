@@ -9,7 +9,7 @@
 Skill Reader 把任意 GitHub `SKILL.md` 变成交互式流程图、上下文 Token 预算和风险报告。<br/>
 为 Claude Code、Codex、Gemini CLI 及兼容 Agent 打造 —— 每一条结论都可对照引用的源码行验证。
 
-[English](./README.md) · **简体中文** · [反馈](https://github.com/glennhuu/skill-reader/issues)
+[English](./README.md) · **简体中文** · [反馈](https://github.com/glennhuu/skill-reader/issues) · [在线试用](https://readskill.app)
 
 </div>
 

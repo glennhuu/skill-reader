@@ -9,7 +9,7 @@
 Skill Reader turns any GitHub `SKILL.md` into an interactive flowchart, a context token budget, and a risk report.<br/>
 Built for Claude Code, Codex, Gemini CLI, and compatible agents — every claim is verifiable against cited source lines.
 
-**English** · [简体中文](./README.zh-CN.md) · [Feedback](https://github.com/glennhuu/skill-reader/issues)
+**English** · [简体中文](./README.zh-CN.md) · [Feedback](https://github.com/glennhuu/skill-reader/issues) · [Try Online](https://readskill.app)
 
 </div>
 
