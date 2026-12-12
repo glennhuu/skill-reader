@@ -9,7 +9,7 @@
 Skill Reader 把任意 GitHub `SKILL.md` 变成交互式流程图、上下文 Token 预算和风险报告。<br/>
 为 Claude Code、Codex、Gemini CLI 及兼容 Agent 打造 —— 每一条结论都可对照引用的源码行验证。
 
-[English](./README.md) · **简体中文** · [反馈](https://github.com/GlennHuu/skill-reader/issues)
+[English](./README.md) · **简体中文** · [反馈](https://github.com/glennhuu/skill-reader/issues)
 
 </div>
 
@@ -47,6 +47,10 @@ Skill Reader 把任意 GitHub `SKILL.md` 变成交互式流程图、上下文 To
     </td>
   </tr>
 </table>
+
+## 📸 截图
+
+![Skill Reader 解析 anthropics/skills 中 skill-creator 的界面截图](./docs/assets/screenshot-zh-CN.png)
 
 ## ⚙️ 工作原理
 
@@ -88,7 +92,7 @@ docker compose up --build
 ## ⌨️ 本地开发
 
 ```bash
-$ git clone https://github.com/GlennHuu/skill-reader.git
+$ git clone https://github.com/glennhuu/skill-reader.git
 $ cd skill-reader
 $ pnpm install --frozen-lockfile
 $ pnpm db:migrate
@@ -112,10 +116,9 @@ skill-reader/
 ├── drizzle/        # SQLite 表结构迁移（Drizzle ORM）
 ├── scripts/        # migrate / reanalyze / seed 命令行脚本
 ├── tests/          # Vitest 单元测试 + Playwright 端到端测试
-└── docs/assets/    # README hero 图
+└── docs/assets/    # README hero 图与截图
 ```
 
 ## 📝 许可证
 
-版权所有 © 2026 [GlennHu](https://github.com/GlennHuu)。 <br />
 本项目采用 [Apache License 2.0](./LICENSE) 许可。

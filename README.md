@@ -9,7 +9,7 @@
 Skill Reader turns any GitHub `SKILL.md` into an interactive flowchart, a context token budget, and a risk report.<br/>
 Built for Claude Code, Codex, Gemini CLI, and compatible agents — every claim is verifiable against cited source lines.
 
-**English** · [简体中文](./README.zh-CN.md) · [Feedback](https://github.com/GlennHuu/skill-reader/issues)
+**English** · [简体中文](./README.zh-CN.md) · [Feedback](https://github.com/glennhuu/skill-reader/issues)
 
 </div>
 
@@ -47,6 +47,10 @@ Built for Claude Code, Codex, Gemini CLI, and compatible agents — every claim 
     </td>
   </tr>
 </table>
+
+## 📸 Screenshot
+
+![Skill Reader analyzing anthropics/skills skill-creator](./docs/assets/screenshot.png)
 
 ## ⚙️ How It Works
 
@@ -88,7 +92,7 @@ docker compose up --build
 ## ⌨️ Development
 
 ```bash
-$ git clone https://github.com/GlennHuu/skill-reader.git
+$ git clone https://github.com/glennhuu/skill-reader.git
 $ cd skill-reader
 $ pnpm install --frozen-lockfile
 $ pnpm db:migrate
@@ -112,10 +116,9 @@ skill-reader/
 ├── drizzle/        # SQLite schema migrations (Drizzle ORM)
 ├── scripts/        # migrate / reanalyze / seed CLI helpers
 ├── tests/          # Vitest unit tests + Playwright e2e
-└── docs/assets/    # README hero image
+└── docs/assets/    # README hero image and screenshots
 ```
 
 ## 📝 License
 
-Copyright © 2026 [GlennHu](https://github.com/GlennHuu). <br />
 This project is [Apache License 2.0](./LICENSE) licensed.
