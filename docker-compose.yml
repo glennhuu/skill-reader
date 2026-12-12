@@ -6,8 +6,7 @@ services:
     ports:
       - "${PORT:-3000}:3000"
     env_file:
-      - path: .env
-        required: false
+      - .env
     environment:
       DATABASE_URL: file:/app/data/skill-reader.db
       PORT: 3000
