@@ -82,9 +82,11 @@ pnpm dev
 <details>
 <summary>或使用 Docker Compose 运行</summary>
 
+直接拉取 Docker Hub 预构建镜像 [`glennhuu/skill-reader`](https://hub.docker.com/r/glennhuu/skill-reader)：
+
 ```bash
 cp .env.example .env
-docker compose up --build
+docker compose up -d
 ```
 
 </details>

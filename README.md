@@ -82,9 +82,11 @@ Open `http://localhost:3000` (English) or `http://localhost:3000/zh-CN` (Chinese
 <details>
 <summary>Or run with Docker Compose</summary>
 
+Pulls the prebuilt [`glennhuu/skill-reader`](https://hub.docker.com/r/glennhuu/skill-reader) image from Docker Hub:
+
 ```bash
 cp .env.example .env
-docker compose up --build
+docker compose up -d
 ```
 
 </details>
