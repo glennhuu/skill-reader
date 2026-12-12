@@ -81,6 +81,7 @@ test("blocks crawlers, seeds a reusable result, and verifies public entry points
   // Prime the public listings before a separate process updates SQLite.
   await page.goto("/");
   await expect(page.locator(`a[href="${skill}"]`)).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "View example" })).toHaveAttribute("href", "/github/anthropics/skills");
   const dbPath = process.env.SKILL_READER_M4_E2E_DB!;
   const fixture = await mkdtemp(join(tmpdir(), "skill-reader-m4-seed-"));
   try {
@@ -121,7 +122,7 @@ test("blocks crawlers, seeds a reusable result, and verifies public entry points
   await expect(page.getByRole("region", { name: "最近解析" })).toHaveCount(0);
   const examples = page.getByRole("region", { name: "Example analyses" });
   await expect(examples.locator(`a[href="${skill}"]`)).toBeVisible();
-  await expect(page.getByRole("link", { name: "Try an example" })).toHaveAttribute("href", skill);
+  await expect(page.locator(".home-trial")).toHaveCount(0);
   await expect(page.locator(`a[href="${hidden}"]`)).toHaveCount(0);
   await expect(page.locator(`a[href="${unfeatured}"]`)).toHaveCount(0);
 

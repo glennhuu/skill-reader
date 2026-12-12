@@ -28,7 +28,6 @@
     "description": "Paste a GitHub URL to see an Agent Skill’s purpose, inputs, outputs, workflow and risks, with evidence from SKILL.md.",
     "heading": "Analyze an Agent Skill",
     "intro": "Break down a Skill on GitHub into clear steps, and view the source alongside each one.",
-    "trial": "Try an example",
     "sample": "View example",
     "samples": "Example analyses",
     "navigation": "Home navigation",

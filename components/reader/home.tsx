@@ -65,7 +65,7 @@ export async function Home({ locale }: { locale: UiLocale }) {
   const m = getMessages(locale);
   const copy = m.home;
   const choices = await homeResults();
-  const firstExample = choices[0];
+  const hasSamples = choices.length > 0;
   return <div className="home-page">
     <header className="home-bar">
       <div className="home-wrap home-bar-inner">
@@ -88,13 +88,13 @@ export async function Home({ locale }: { locale: UiLocale }) {
           <h1 id="home-heading">{copy.heading}</h1>
           <p className="home-intro">{copy.intro}</p>
           <HomeForm locale={locale} />
-          <Link className="home-trial" href={firstExample?.path ?? sampleRepository}
-            prefetch={false} rel={firstExample ? undefined : "nofollow"}>
-            {firstExample ? copy.trial : copy.sample} <Icon name="arrow" />
-          </Link>
+          {!hasSamples && <Link className="home-trial" href={sampleRepository}
+            prefetch={false} rel="nofollow">
+            {copy.sample}
+          </Link>}
         </div>
       </section>
-      {firstExample && <section className="home-wrap home-samples" aria-labelledby="home-samples-heading">
+      {hasSamples && <section className="home-wrap home-samples" aria-labelledby="home-samples-heading">
         <h2 id="home-samples-heading">{copy.samples}</h2>
         <div className="home-sample-grid">
           {choices.map(({ path, name }, index) => (
@@ -104,7 +104,6 @@ export async function Home({ locale }: { locale: UiLocale }) {
                 <code>{path.split("/").slice(2, 4).join("/")}</code>
                 <h3>{name}</h3>
               </div>
-              <Icon name="arrowUpRight" className="home-sample-arrow" />
             </a>
           ))}
         </div>

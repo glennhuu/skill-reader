@@ -28,7 +28,6 @@
     "description": "粘贴公开 GitHub 链接，解析 Claude Code、Codex 或 Gemini CLI 的 Agent Skill。查看用途、触发条件、输入输出、执行流程与分支，并核对 SKILL.md 原文和风险提示。免费在线使用。",
     "heading": "解读 Agent Skill",
     "intro": "将 GitHub 上的 Skill 拆解成清晰步骤，每一步都能对照查看原文。",
-    "trial": "用示例试一试",
     "sample": "查看示例",
     "samples": "示例解析",
     "navigation": "首页导航",
