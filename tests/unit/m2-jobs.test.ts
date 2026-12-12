@@ -190,4 +190,14 @@ it("uses the requested content language for LLM prompt, graph labels, persistenc
   expect(getAnalysis(created.analysisId)?.lang).toBe("en");
   expect(systemPrompts.length).toBeGreaterThan(0);
   for (const prompt of systemPrompts) expect(prompt).toContain("Write titles in en ");
+
+  systemPrompts.length = 0;
+  await expect(analyze(target, true, client, { provider: null, lang: "zh-CN", force: true }))
+    .rejects.toMatchObject({ code: "LLM_REQUIRED", status: 503 });
+  const forced = await analyze(target, true, client, { provider, lang: "zh-CN", force: true });
+  expect(forced).toEqual(created);
+  expect(getAnalysis(created.analysisId)?.lang).toBe("zh-CN");
+  expect(getAnalysis(created.analysisId)?.result?.meta.lang).toBe("zh-CN");
+  expect(systemPrompts.length).toBeGreaterThan(0);
+  for (const prompt of systemPrompts) expect(prompt).toContain("Write titles in zh-CN ");
 });

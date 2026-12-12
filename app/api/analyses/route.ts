@@ -10,6 +10,7 @@ const schema = repositoryInput.extend({
   skillPath: skillPathInput,
   token: z.unknown().optional(),
   retry: z.boolean().default(false),
+  force: z.boolean().default(false),
   lang: z.enum(contentLanguages).default(defaultContentLanguage),
 });
 
@@ -36,13 +37,13 @@ export async function POST(request: Request) {
       const fields = input.error.issues.map((issue) => `${issue.path.join(".") || "body"} (${issue.message})`).join(", ");
       throw new RequestError("INVALID_TOKEN", "The request is missing a valid analysis token.", 403, { detail: `Request validation failed: ${fields}` });
     }
-    const { token, retry, lang, ...validTarget } = input.data;
+    const { token, retry, force, lang, ...validTarget } = input.data;
     target = validTarget;
     const verified = diagnoseAnalysisToken(token, validTarget);
     if (!verified.ok) {
       throw new RequestError("INVALID_TOKEN", "The analysis token is invalid or expired. Refresh the page.", 403, { detail: verified.reason });
     }
-    return noStoreJson(await analyze(validTarget, retry, undefined, { background: true, lang }));
+    return noStoreJson(await analyze(validTarget, retry, undefined, { background: true, lang, force }));
   } catch (error) {
     return apiError(error, { route: "POST /api/analyses", target, logRequestError: true });
   }

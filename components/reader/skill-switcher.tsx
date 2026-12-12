@@ -67,7 +67,9 @@ export function SkillSwitcher({ items, repository, commitSha, currentSkillPath, 
               const current = item.skillPath === currentSkillPath;
               const finished = item.status === "done";
               const running = item.status === "running";
-              const badgeLabel = current ? m.skills.current : finished ? m.skills.analyzed : running ? m.skills.analyzing : m.skills.unanalyzed;
+              const badgeLabel = current ? m.skills.current
+                : finished ? (item.lang ? t(m.skills.analyzedWithLang, { lang: item.lang }) : m.skills.analyzed)
+                  : running ? m.skills.analyzing : m.skills.unanalyzed;
               const badgeClass = current ? "badge-current" : finished ? "badge-done" : running ? "badge-running" : "";
               const content = <>
                 <span className="skill-switch-label"><strong>{item.name}</strong>

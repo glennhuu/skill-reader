@@ -3,6 +3,7 @@ import { isMap, isNode, isScalar, LineCounter, parseDocument } from "yaml";
 import { ExpiringCache, type GitHubClient } from "../github/client";
 import { readSkillEntry } from "../ingest/files";
 import { directoryTreeSha, type RepositoryTree, type TreeEntry } from "../ingest/tree";
+import type { ContentLanguage } from "../lang";
 import type { Repository } from "../routing/input";
 import { directoryOf } from "../routing/paths";
 import { splitLines } from "../utils";
@@ -20,6 +21,7 @@ export type SkillSummary = {
   canonicalUrl: string | null;
   status: "done" | "running" | null;
   degraded?: boolean;
+  lang?: ContentLanguage;
 };
 
 export function discoverDirectories(tree: RepositoryTree) {

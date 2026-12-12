@@ -35,7 +35,7 @@
     "project": "在 GitHub 上查看 Skill Reader",
     "form": {
       "label": "GitHub 仓库或 Skill 链接",
-      "submit": "开始解析",
+      "submit": "开始解读",
       "placeholder": "粘贴 GitHub 仓库或 Skill 链接",
       "switchLanguage": "切换语言",
       "empty": "请输入一个 GitHub 仓库或 Skill 链接",
@@ -47,8 +47,7 @@
     },
     "workflow": {
       "heading": "沿着流程图读懂 Skill",
-      "intro": "从输入到产物，看清每个条件会把任务带到哪一步。",
-      "example": "Skill 解析: Word 文档审阅",
+      "example": "解读 Word 文档审阅 Skill",
       "diagram": "输入草稿 DOCX，定位批注。有修订时比对修订记录，无修订时审阅批注，最后输出已审阅的 DOCX。",
       "input": "输入文件",
       "draft": "草稿 DOCX",
@@ -91,9 +90,6 @@
     "versions": "版本",
     "currentVersion": "{sha} · 当前版本",
     "siblings": "同仓库的其它 skill",
-    "attributionGenerated": "由 AI 根据原文生成，点击任意内容可核对原文依据",
-    "attributionBasic": "基础结构视图",
-    "pipelineVersion": "流水线 {version}",
     "noticeLlmFailed": "AI 解析失败，已为你展示基础结构",
     "noticeBasic": "基础结构视图（未启用 AI 解析）",
     "overview": {
@@ -115,12 +111,12 @@
       }
     },
     "footprint": {
-      "filesAndSize": "文件与体量",
-      "summary": "{count} 个文件 · {size} · 激活 {tokens} tokens",
+      "filesList": "文件列表",
+      "summary": "共 {count} 个文件（{size}），触发时占用 {tokens} tokens 上下文",
       "entryLevels": {
-        "light": "轻量",
-        "medium": "适中",
-        "heavy": "偏重"
+        "light": "体量较轻",
+        "medium": "体量适中",
+        "heavy": "体量偏重"
       },
       "breakdown": "体量明细",
       "estimateLabel": "上下文用量估算",
@@ -305,6 +301,9 @@
     "search": "搜索 Skill",
     "searchPlaceholder": "搜索名称或描述",
     "analyzed": "已解析",
+    "analyzedWithLang": "已解析({lang})",
+    "reanalyzeMenu": "重新解析选项",
+    "reanalyzeInLang": "以{lang}重新解析",
     "analyzing": "解析中",
     "unanalyzed": "未解析",
     "current": "当前",

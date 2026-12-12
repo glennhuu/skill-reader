@@ -3,7 +3,6 @@
 import dynamic from "next/dynamic";
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
-import { formatBytes, formatTokens } from "@/lib/analysis/metrics";
 import { getMessages, localizeRiskLabel, localizeWarning, t, type Messages } from "@/lib/i18n";
 import type { UiLocale } from "@/lib/i18n/locale";
 import { orderedSteps } from "@/lib/graph/traverse";
@@ -17,49 +16,14 @@ import { clearInApp } from "./navigation";
 
 const FlowCanvas = dynamic(() => import("./flow-canvas"), { ssr: false, loading: () => <FlowSkeleton /> });
 
-function FootprintDetails({ footprint, m, locale }: {
-  footprint: ReaderResult["metrics"]["footprint"]; m: Messages; locale: UiLocale;
-}) {
-  const { idle, entry, maxContext, disk } = footprint;
-  const c = m.result.footprint;
-  const rows = [
-    { key: "resident", label: c.residentLabel, estimate: { ...idle, truncated: false },
-      content: c.residentContent, detail: c.residentDetail },
-    { key: "activation", label: c.activationLabel, estimate: entry,
-      content: c.activationContent, detail: c.activationDetail },
-    { key: "reference", label: c.referenceLabel, estimate: maxContext,
-      content: t(c.referenceContent, { count: maxContext.referencedCount }), detail: c.referenceDetail },
-  ];
-  return <details className="footprint-details">
-    <summary>{c.breakdown}</summary>
-    <table className="footprint-tiers" aria-label={c.estimateLabel}>
-      {rows.map(({ key, label, estimate, content, detail }) => <tbody key={key} className={estimate === entry ? "footprint-primary" : undefined}>
-        <tr><th scope="row">{label}</th><td className="footprint-tokens">{formatTokens(estimate.tokens, estimate, locale)} tokens</td></tr>
-        <tr><td colSpan={2}>{content}<small>{detail}</small></td></tr>
-      </tbody>)}
-    </table>
-    <p className="footprint-note">{c.note}{maxContext.truncated && c.noteTruncated}</p>
-    {disk.categories.length > 0 && <div className="footprint-disk">
-      <h3>{c.diskComposition}</h3>
-      {disk.totalBytes > 0 && <div className="disk-bar" aria-hidden="true">
-        {disk.categories.map(({ key, ratio }) => <span className={`disk-${key}`} key={key} style={{ flexGrow: ratio }} />)}
-      </div>}
-      <ul className="disk-legend">{disk.categories.map(({ key, label, count, bytes }) => <li key={key}>
-        <span className={`disk-swatch disk-${key}`} aria-hidden="true" />
-        <span>{label} <small>{t(c.diskLegend, { count, size: formatBytes(bytes) })}</small></span>
-      </li>)}</ul>
-    </div>}
-  </details>;
-}
-
-function Overview({ result, selected, activePath, select, chooseFile, m, locale }: {
+function Overview({ result, selected, activePath, select, chooseFile, m }: {
   result: ReaderResult; selected: EvidenceSelection | null; activePath?: string;
   select: (item: EvidenceSelection) => void; chooseFile: (path: string) => void;
-  m: Messages; locale: UiLocale;
+  m: Messages;
 }) {
   const { graph, metrics, meta, source } = result;
   const { overview, risks, warnings, files } = graph;
-  const { footprint, prerequisites, scanCoverage } = metrics;
+  const { prerequisites, scanCoverage } = metrics;
   const riskPrefix = useId();
   const o = m.result.overview;
   const running = m.result.running;
@@ -72,7 +36,6 @@ function Overview({ result, selected, activePath, select, chooseFile, m, locale 
         .map((range) => [JSON.stringify(range), range])).values()],
     }]]
     : [[o.purpose, overview.purpose], [o.triggers, overview.triggers]];
-  const diskSize = formatBytes(footprint.disk.totalBytes);
   const { scannedFiles, totalFiles, unscannedFiles } = scanCoverage;
   const coverage = risks.length > 0
     ? t(running.coverageWithRisks, {
@@ -111,13 +74,7 @@ function Overview({ result, selected, activePath, select, chooseFile, m, locale 
       </div>)}
     </dl>
     <details className="pane-section" open>
-      <summary>{m.result.footprint.filesAndSize}</summary>
-      <p className="footprint-summary">{t(m.result.footprint.summary, {
-        count: footprint.disk.fileCount, size: diskSize,
-        tokens: formatTokens(footprint.entry.tokens, footprint.entry, locale),
-      })} <span
-        className={`entry-weight entry-weight-${footprint.entry.level}`}>{m.result.footprint.entryLevels[footprint.entry.level]}</span></p>
-      <FootprintDetails footprint={footprint} m={m} locale={locale} />
+      <summary>{m.result.footprint.filesList}</summary>
       <FileList {...{ files, source }} active={activePath} choose={chooseFile} />
     </details>
     <details className="pane-section running-notes" open={Boolean(prerequisites.length || risks.length || warnings.length)}>
@@ -217,7 +174,7 @@ export function ResultWorkspace({ result, locale = "en" }: { result: ReaderResul
     clearInApp();
     function onEscape(event: KeyboardEvent) {
       if (event.key !== "Escape" || event.defaultPrevented ||
-        (event.target instanceof Element && event.target.closest(".skill-switch[open], select"))) return;
+        (event.target instanceof Element && event.target.closest(".skill-switch[open], .footprint-popover[data-open], select"))) return;
       clear();
     }
     document.addEventListener("keydown", onEscape);
@@ -297,8 +254,7 @@ export function ResultWorkspace({ result, locale = "en" }: { result: ReaderResul
   return <>
     <div className={`desk${left ? "" : " left-folded"}${right ? "" : " right-folded"}`} ref={desk} data-viewport={mobile === undefined ? "unknown" : undefined}>
       <SidePane side="left" open={left} toggle={() => setPane("left", !left)} m={m}>
-        <Overview result={result} selected={view.selected} activePath={view.path} select={select} chooseFile={chooseFile}
-          m={m} locale={locale} />
+        <Overview result={result} selected={view.selected} activePath={view.path} select={select} chooseFile={chooseFile} m={m} />
       </SidePane>
       <section ref={flowPanel} className="map dots" aria-label={m.result.textFlow.flowAria}>
         <FlowCanvas panel={flowPanel} main={graph.main} subflows={subflows} expanded={expanded} risks={graph.risks} selected={view.selected}

@@ -41,6 +41,7 @@ const symbols = {
   copy: <path d="M8 8h12v13H8Zm8-3V3H4v13h2"/>,
   check: <path d="m5 12 4 4 10-10"/>,
   refresh: <path d="M20 10a8 8 0 1 0 0 5m0-10v5h-5"/>,
+  more: <><circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none"/></>,
   close: <path d="m6 6 12 12m0-12L6 18"/>,
 } satisfies Record<string, ReactNode>;
 

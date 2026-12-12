@@ -7,6 +7,7 @@ import { AnalyzingPage, ResolvedSkillList } from "@/components/reader/analyzing-
 import { CrawlerAnalysisNotice } from "@/components/reader/analyzing-frame";
 import { CopyLink } from "@/components/reader/copy";
 import { resultForReader } from "@/components/reader/data";
+import { FootprintSummary } from "@/components/reader/footprint";
 import { Icon } from "@/components/reader/icon";
 import { ResultWorkspace } from "@/components/reader/result";
 import { githubSource, GitHubLink, ReaderPath, ReaderShell } from "@/components/reader/shell";
@@ -92,9 +93,10 @@ export default async function TreePage(props: Props) {
   const unchanged = hasOtherCommit(result.analysisId, source.canonicalCommitSha);
   const repository = { owner: source.owner, repo: source.repo };
   const rows = repositoryAnalyses(repository);
+  const language = normalizeContentLanguage(meta.lang);
   const switcherItems = await discoverSiblingSkills(new GitHubClient(), source, {
     skillPath: source.skillPath, treeSha: source.treeSha, name, description: cleanText(graph.overview.purpose.text, 150),
-    canonicalUrl: result.canonicalUrl, status: "done", degraded: entry.row.degraded, fileCount: graph.files.length,
+    canonicalUrl: result.canonicalUrl, status: "done", degraded: entry.row.degraded, lang: language, fileCount: graph.files.length,
   }, crawler, rows);
   const results = rows.filter((row) => row.status === "done");
   const versions = results.filter((row) => row.skillPath === source.skillPath);
@@ -107,7 +109,6 @@ export default async function TreePage(props: Props) {
     return true;
   });
   const llmFailed = graph.warnings.some(({ code }) => code === "LLM_TIMEOUT" || code === "LLM_EXTRACTION_FAILED");
-  const language = normalizeContentLanguage(meta.lang);
   const notice = <p className="result-status">
     <Icon name={llmFailed ? "warning" : "info"} />
     {llmFailed ? m.result.noticeLlmFailed : m.result.noticeBasic}
@@ -119,7 +120,10 @@ export default async function TreePage(props: Props) {
         {newer && <a href={treeUrl(source.owner, source.repo, newer.canonicalCommitSha, source.skillPath)}>{m.result.newerVersion}</a>}
       </ReaderPath>
       <div className="page-head">
-        <h1>{name}</h1>
+        <div className="page-head-main">
+          <h1>{name}</h1>
+          <FootprintSummary footprint={readerResult.metrics.footprint} locale={locale} />
+        </div>
         <div className="page-actions">
           <SkillSwitcher key={result.analysisId} items={switcherItems} repository={repository}
             commitSha={source.canonicalCommitSha} currentSkillPath={source.skillPath} canAnalyze={!crawler && canIssueAnalysisToken()}
@@ -149,10 +153,6 @@ export default async function TreePage(props: Props) {
           <small className="mono"> {row.skillPath || m.common.repositoryRoot}</small>
         </li>)}</ul>
       </details>}
-      <footer className="result-attribution" lang={locale}>
-        <p>{meta.degraded ? m.result.attributionBasic : m.result.attributionGenerated}</p>
-        <p>{meta.llmModel !== "none" && <>{meta.llmModel} · </>}{t(m.result.pipelineVersion, { version: meta.pipelineVersion })}</p>
-      </footer>
     </div>
   </ReaderShell>;
 }

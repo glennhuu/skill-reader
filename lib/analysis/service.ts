@@ -25,7 +25,7 @@ const jobs = globalThis as typeof globalThis & { skillReaderM2Jobs?: {
 const queue = jobs.skillReaderM2Jobs ??= { inFlight: new Map<string, Running>(), active: 0, waiting: [] };
 
 export async function analyze(input: AnalysisTarget, retry: boolean, client = new GitHubClient(),
-  config: { background?: boolean; provider?: LLMProvider | null; db?: DatabaseConnection; requireFull?: boolean; lang?: ContentLanguage } = {}) {
+  config: { background?: boolean; provider?: LLMProvider | null; db?: DatabaseConnection; requireFull?: boolean; lang?: ContentLanguage; force?: boolean } = {}) {
   const options = parseEnv(process.env);
   const db = config.db ?? getDatabase();
   const provider = config.provider !== undefined ? config.provider : createProvider(options);
@@ -33,6 +33,7 @@ export async function analyze(input: AnalysisTarget, retry: boolean, client = ne
   const repo = knownRepository(input, db) ?? await canonicalRepository(client, input);
   const target = { ...input, owner: repo.owner, repo: repo.repo };
   const cached = (row: ReturnType<typeof findVersion>) => row?.status === "done" && row.result &&
+    !config.force &&
     (!row.degraded || (!config.requireFull && (!retry || !provider))) ? {
       analysisId: row.id, status: "done" as const, canonicalUrl: row.result.canonicalUrl,
     } : null;
@@ -61,7 +62,7 @@ export async function analyze(input: AnalysisTarget, retry: boolean, client = ne
     addAlias(target, previous, db);
     return priorResult;
   }
-  if (config.requireFull && !provider) {
+  if ((config.requireFull || (config.force && previous?.result && !previous.degraded)) && !provider) {
     throw new RequestError("LLM_REQUIRED", "Analyzing new results requires an LLM provider API key.", 503, {
       detail: `当前 LLM_PROVIDER=${options.LLM_PROVIDER} 未配置对应的 API Key`,
     });
@@ -229,10 +230,12 @@ export async function analyze(input: AnalysisTarget, retry: boolean, client = ne
         currentStage = "graph";
         progressBus.emit(id, { event: "stage", data: { stage: "graph", status: "running", message: "正在生成基础结构流程图并保存…" } });
       }
-      if (previous?.result && result.meta.degraded) {
+      const keepPrevious = Boolean(previous?.result && result.meta.degraded &&
+        (!config.force || !previous.degraded || Boolean(provider)));
+      if (keepPrevious) {
         saveFailure(target, identity, { code: "LLM_EXTRACTION_FAILED", message: "当前解析未生成新结果。" }, details, db);
       }
-      const saved = previous?.result && result.meta.degraded ? previous.result : saveResult(target, result, fs, db);
+      const saved = keepPrevious ? previous!.result! : saveResult(target, result, fs, db);
       refreshPublishedResult(saved, Boolean(previous?.featured));
       const terminal = { analysisId: saved.analysisId, canonicalUrl: saved.canonicalUrl };
       progressBus.emit(id, { event: "stage", data: { stage: "graph", status: "done", message: "流程图已生成" } });

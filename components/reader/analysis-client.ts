@@ -25,10 +25,10 @@ function failureMessage(error?: { code?: string; message?: string } | null) {
   return localizeApiError(getMessages(getUiLocale()), error);
 }
 
-export async function resolveAnalysis(target: MirrorTarget, signal: AbortSignal): Promise<Resolution> {
+export async function resolveAnalysis(target: MirrorTarget, signal: AbortSignal, reanalyze = false): Promise<Resolution> {
   const response = await fetch("/api/resolve", {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(target), signal,
+    body: JSON.stringify(reanalyze ? { ...target, reanalyze: true } : target), signal,
   });
   const data = await response.json().catch(() => null);
   if (!response.ok || !data) {
@@ -58,10 +58,11 @@ export async function startAnalysis(
   signal: AbortSignal,
   retry = false,
   lang: ContentLanguage = getPreferredContentLang(),
+  force = false,
 ): Promise<Job> {
   const response = await fetch("/api/analyses", {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ...target, token, retry, lang }), signal,
+    body: JSON.stringify({ ...target, token, retry, lang, ...(force ? { force: true } : {}) }), signal,
   });
   const data = await response.json().catch(() => null);
   if (!response.ok || !data) throw new Error(failureMessage(data?.error));

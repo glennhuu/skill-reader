@@ -1,6 +1,7 @@
 import { repositoryAnalyses } from "../db/results";
 import type { GitHubClient } from "../github/client";
 import { getRepositoryTree } from "../ingest/tree";
+import { normalizeContentLanguage } from "../lang";
 import type { Repository } from "../routing/input";
 import { treeUrl } from "../routing/paths";
 import { cleanText } from "../utils";
@@ -32,6 +33,7 @@ export async function summarizeSkills(client: GitHubClient, repo: Repository, co
         canonicalUrl: row && status === "done" ? treeUrl(repo.owner, repo.repo, row.canonicalCommitSha, directory.skillPath) : null,
         status,
         degraded: status === "done" ? row?.degraded : undefined,
+        lang: row && status === "done" ? normalizeContentLanguage(row.lang) : undefined,
       };
     }));
     summaries.push(...page);
@@ -46,6 +48,7 @@ function storedSkill(row: StoredRows[number]): SkillSummary {
     description: cleanText(row.purposeSummary ?? "", 150),
     canonicalUrl: row.status === "done" ? treeUrl(row.owner, row.repo, row.canonicalCommitSha, row.skillPath) : null,
     status: summaryStatus(row.status), fileCount: -1, degraded: row.status === "done" ? row.degraded : undefined,
+    lang: row.status === "done" ? normalizeContentLanguage(row.lang) : undefined,
   };
 }
 

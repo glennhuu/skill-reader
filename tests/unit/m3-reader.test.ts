@@ -6,6 +6,7 @@ import { AnalysisTracker, PartialView } from "../../components/reader/analysis-p
 import { resultForReader } from "../../components/reader/data";
 import { instanceId, type Flow, type Step } from "../../components/reader/flow-data";
 import { layoutFlow } from "../../components/reader/flow-layout";
+import { FootprintSummary } from "../../components/reader/footprint";
 import { ResultWorkspace } from "../../components/reader/result";
 import { SkillList } from "../../components/reader/skill-list";
 import { SkillSwitcher } from "../../components/reader/skill-switcher";
@@ -18,6 +19,7 @@ import type { SkillSummary } from "../../lib/discover";
 import { discoverSiblingSkills } from "../../lib/discover/summaries";
 import { GitHubClient } from "../../lib/github/client";
 import { getMessages } from "../../lib/i18n";
+import { localeLabels, UI_LOCALES } from "../../lib/i18n/locale";
 import type { VFile, VirtualFS } from "../../lib/ingest/files";
 
 vi.mock("../../components/reader/analysis-navigation", () => ({
@@ -31,9 +33,9 @@ const oldRoot = `/github/Example/Skills/tree/${oldCommit}`;
 const currentRoot = `/github/Example/Skills/tree/${commitSha}`;
 const skills: SkillSummary[] = [
   { skillPath: "", treeSha: "c".repeat(40), name: "Root Skill", description: "Read reports.", fileCount: 2,
-    canonicalUrl: oldRoot, status: "done", degraded: false },
+    canonicalUrl: oldRoot, status: "done", degraded: false, lang: "zh-CN" },
   { skillPath: "basic", treeSha: "d".repeat(40), name: "Basic Skill", description: "", fileCount: 1,
-    canonicalUrl: oldRoot + "/basic", status: "done", degraded: true },
+    canonicalUrl: oldRoot + "/basic", status: "done", degraded: true, lang: "en" },
   { skillPath: "running", treeSha: "e".repeat(40), name: "Running Skill", description: "", fileCount: 1,
     canonicalUrl: null, status: "running" },
   { skillPath: "new skill", treeSha: "f".repeat(40), name: "New Skill", description: "", fileCount: 1,
@@ -132,11 +134,27 @@ describe("M3 reader", () => {
     expect(html).toContain("Read reports.");
     expect(html).toContain("仓库根目录");
     expect(html).toContain("个文件");
-    expect(html).toContain("已解析");
+    expect(html).toContain(">已解析(zh-CN)<");
+    expect(html).toContain(">已解析(en)<");
     expect(html).toContain("解析中");
     expect(html).toContain("未解析");
-    expect(html).toContain(`href="${oldRoot}" class="reader-card skill-card">`);
-    expect(html).toContain(`href="${oldRoot}/basic" class="reader-card skill-card" rel="nofollow"`);
+    const enHtml = renderToStaticMarkup(createElement(SkillList, { items: skills, repository, commitSha, canAnalyze: true, locale: "en" }));
+    expect(enHtml).toContain(">Analyzed (zh-CN)<");
+    expect(enHtml).toContain(">Analyzed (en)<");
+    for (const lang of UI_LOCALES) {
+      expect(html).toContain(`>以${localeLabels[lang]}重新解析<`);
+      expect(enHtml).toContain(`>Re-analyze in ${localeLabels[lang]}<`);
+    }
+    expect(html.match(/class="skill-reanalyze-menu"/g)).toHaveLength(2);
+    expect(html.match(/class="skill-reanalyze-option"/g)).toHaveLength(2 * UI_LOCALES.length);
+    const readOnlyHtml = renderToStaticMarkup(createElement(SkillList, { items: skills, repository, commitSha, canAnalyze: false, locale: "zh-CN" }));
+    expect(readOnlyHtml).not.toContain('class="skill-reanalyze-menu"');
+    const fallbackHtml = renderToStaticMarkup(createElement(SkillList, {
+      items: [{ ...skills[0], lang: undefined }], repository, commitSha, canAnalyze: true, locale: "zh-CN",
+    }));
+    expect(fallbackHtml).toContain(">已解析<");
+    expect(html).toContain(`href="${oldRoot}" class="skill-card-link">`);
+    expect(html).toContain(`href="${oldRoot}/basic" class="skill-card-link" rel="nofollow"`);
     expect(html).toContain(`rel="nofollow" href="${currentRoot}/running"`);
     expect(html).toContain(`rel="nofollow" href="${currentRoot}/new%20skill"`);
   });
@@ -152,7 +170,7 @@ describe("M3 reader", () => {
     expect(html).toContain('<span class="skill-switch-item" aria-current="page">');
     expect(html).toContain("仓库根目录");
     expect(html).toContain(">当前<");
-    expect(html).toContain(">已解析<");
+    expect(html).toContain(">已解析(en)<");
     expect(html).toContain(">解析中<");
     expect(html).toContain(">未解析<");
     expect(html).not.toContain(`href="${oldRoot}"`);
@@ -174,7 +192,8 @@ describe("M3 reader", () => {
     const rows: ReturnType<typeof repositoryAnalyses> = skills.map((item) => ({
       ...repository, id: item.name, skillName: item.name, purposeSummary: item.description,
       skillPath: item.skillPath, treeSha: item.treeSha, status: item.status ?? "done",
-      degraded: item.degraded ?? false, canonicalCommitSha: item.status === "running" ? commitSha : oldCommit,
+      degraded: item.degraded ?? false, lang: item.skillPath === "" ? "zh" : (item.lang ?? "en"),
+      canonicalCommitSha: item.status === "running" ? commitSha : oldCommit,
     }));
     const request = vi.fn(async (url: string | URL | Request) => String(url).includes("/git/trees/")
       ? Response.json({ sha: skills[0].treeSha, truncated: false, tree: skills.flatMap(({ skillPath, treeSha }) => [
@@ -186,10 +205,10 @@ describe("M3 reader", () => {
       GITHUB_CODELOAD_BASE_URL: "https://archive.github.test", GITHUB_TIMEOUT_MS: 100 };
     const client = new GitHubClient(config, request);
     expect(await discoverSiblingSkills(client, source, skills[0], false, rows)).toEqual([
-      expect.objectContaining({ skillPath: "", status: "done", degraded: false, canonicalUrl: oldRoot }),
-      expect.objectContaining({ skillPath: "basic", status: "done", degraded: true, canonicalUrl: oldRoot + "/basic" }),
-      expect.objectContaining({ skillPath: "new skill", status: null, canonicalUrl: null, name: "Commit-local name" }),
-      expect.objectContaining({ skillPath: "running", status: "running", canonicalUrl: null }),
+      expect.objectContaining({ skillPath: "", status: "done", degraded: false, lang: "zh-CN", canonicalUrl: oldRoot }),
+      expect.objectContaining({ skillPath: "basic", status: "done", degraded: true, lang: "en", canonicalUrl: oldRoot + "/basic" }),
+      expect.objectContaining({ skillPath: "new skill", status: null, lang: undefined, canonicalUrl: null, name: "Commit-local name" }),
+      expect.objectContaining({ skillPath: "running", status: "running", lang: undefined, canonicalUrl: null }),
     ]);
     expect(request.mock.calls.map(([url]) => String(url))).toEqual([
       `https://siblings.github.test/repos/Example/Skills/git/trees/${commitSha}?recursive=1`,
@@ -206,8 +225,8 @@ describe("M3 reader", () => {
     const known = await discoverSiblingSkills(offline, source, skills[0], true, fallbackRows);
     expect(failing).not.toHaveBeenCalled();
     expect(known).toEqual([
-      expect.objectContaining({ skillPath: "running", status: "running" }),
-      expect.objectContaining({ skillPath: "basic", status: "done", degraded: true, canonicalUrl: oldRoot + "/basic" }),
+      expect.objectContaining({ skillPath: "running", status: "running", lang: undefined }),
+      expect.objectContaining({ skillPath: "basic", status: "done", degraded: true, lang: "en", canonicalUrl: oldRoot + "/basic" }),
       skills[0],
     ]);
     expect(await discoverSiblingSkills(offline, source, skills[0], false, fallbackRows)).toEqual(known);
@@ -271,7 +290,7 @@ describe("M3 reader", () => {
     expect(legacyHtml).toContain("<h2>执行流程（AI 总结）</h2>");
   });
 
-  test("renders the headline footprint and a collapsed drawer with all three tiers and disk categories", () => {
+  test("renders the plain-language footprint summary with a breakdown hover popover and keeps file list in overview", () => {
     const content = "# Demo\n" + "字".repeat(2000);
     const fs: VirtualFS = { files: new Map([
       ["SKILL.md", { path: "SKILL.md", content, kind: "text", size: Buffer.byteLength(content), sha256: "hash", truncated: true }],
@@ -281,25 +300,30 @@ describe("M3 reader", () => {
       { ...repository, canonicalCommitSha: commitSha, treeSha: oldCommit, skillPath: "" },
       { id: "footprint", lang: "zh-CN", pipelineVersion: "3", createdAt: new Date(), updatedAt: new Date(), durationMs: 0 });
     const reader = resultForReader(analyzed, fs, "zh-CN");
-    const html = renderToStaticMarkup(createElement(ResultWorkspace, { result: reader, locale: "zh-CN" }));
+    const footprintHtml = renderToStaticMarkup(createElement(FootprintSummary, { footprint: reader.metrics.footprint, locale: "zh-CN" }));
+    const workspaceHtml = renderToStaticMarkup(createElement(ResultWorkspace, { result: reader, locale: "zh-CN" }));
 
     expect(reader.graph.files.map(({ estimatedTokens }) => estimatedTokens)).toEqual([2002, null]);
-    expect(html).toContain('aria-label="技能概览"');
-    expect(html).toContain('aria-label="收起技能概览"');
-    expect(html).toContain("激活 ≥ 约 2k tokens");
-    expect(html).toContain('class="entry-weight entry-weight-medium">适中');
-    expect(html).toContain("2 个文件 · 6.9 KB");
-    expect(html).toContain('<details class="footprint-details"><summary>体量明细</summary>');
-    expect(html).toContain('<ul class="file-list">');
-    expect(html).toContain('scope="row">常驻');
-    expect(html).toContain('scope="row">激活');
-    expect(html).toContain('scope="row">引用上限');
-    expect(html).toContain("含 0 个引用文档");
-    expect(html).toContain("≥ 表示文件已截断");
-    expect(html).toContain("文档与入口");
-    expect(html).toContain("资源与二进制");
-    expect(html).toContain("未检出额外运行环境、依赖安装或 API Key 要求");
-    expect(html).toContain("规则已扫描 1 个文本文件未命中已知模式；另有 1 个资源/二进制或未拉取文件未扫描（静态检测不代表安全背书）");
+    expect(footprintHtml).toContain("共 2 个文件（6.9 KB），触发时占用 ≥ 约 2k tokens 上下文");
+    expect(footprintHtml).toContain('class="entry-weight entry-weight-medium">体量适中');
+    expect(footprintHtml).toContain('class="footprint-trigger" aria-label="体量明细" aria-expanded="false"');
+    expect(footprintHtml).toContain('class="footprint-card" role="region" aria-label="体量明细" hidden=""');
+    expect(footprintHtml).toContain('<th scope="row"><span class="footprint-tier-label">常驻</span></th>');
+    expect(footprintHtml).toContain('<th scope="row"><span class="footprint-tier-label">激活</span></th>');
+    expect(footprintHtml).toContain('<th scope="row"><span class="footprint-tier-label">引用上限</span></th>');
+    expect(footprintHtml).toContain("含 0 个引用文档");
+    expect(footprintHtml).toContain("≥ 表示文件已截断");
+    expect(footprintHtml).toContain("文档与入口");
+    expect(footprintHtml).toContain("资源与二进制");
+
+    expect(workspaceHtml).toContain('aria-label="技能概览"');
+    expect(workspaceHtml).toContain('aria-label="收起技能概览"');
+    expect(workspaceHtml).toContain("<summary>文件列表</summary>");
+    expect(workspaceHtml).toContain('<ul class="file-list">');
+    expect(workspaceHtml).not.toContain("footprint-details");
+    expect(workspaceHtml).not.toContain("footprint-summary");
+    expect(workspaceHtml).toContain("未检出额外运行环境、依赖安装或 API Key 要求");
+    expect(workspaceHtml).toContain("规则已扫描 1 个文本文件未命中已知模式；另有 1 个资源/二进制或未拉取文件未扫描（静态检测不代表安全背书）");
   });
 
   test("renders cited and uncited preparation items, coverage with and without hits, and no raw source", () => {

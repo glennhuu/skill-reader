@@ -90,7 +90,6 @@ export function HomeTour({ locale }: { locale: UiLocale }) {
   return <>
     <section className="home-wrap home-tour" aria-labelledby="home-workflow-heading">
       <h2 id="home-workflow-heading">{workflow.heading}</h2>
-      <p className="home-tour-intro">{workflow.intro}</p>
       <figure className="home-workflow">
         <figcaption>
           <strong>{workflow.example}</strong>

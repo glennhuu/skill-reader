@@ -86,6 +86,18 @@ it("resolves a root skill, reuses GitHub responses when starting the job, and se
     .toEqual({ kind: "done", canonicalUrl: canonical });
 
   github.mockClear();
+  const reanalyzeReady = await (await resolve(post("/api/resolve", {
+    owner: "Example", repo: "Root", kind: "tree", segments: [head], reanalyze: true,
+  }))).json();
+  expect(reanalyzeReady).toMatchObject({ kind: "ready", target, canonicalUrl: canonical, token: expect.any(String) });
+  expect(github).not.toHaveBeenCalled();
+  const reanalyzed = await (await analyze(post("/api/analyses", {
+    ...reanalyzeReady.target, token: reanalyzeReady.token, retry: true, force: true, lang: "zh-CN",
+  }))).json();
+  expect(reanalyzed.analysisId).toBe(job.analysisId);
+  await vi.waitFor(() => expect(getAnalysis(job.analysisId)).toMatchObject({ status: "done", lang: "zh-CN" }));
+  expect(github).not.toHaveBeenCalled();
+
   const localAlias = proxy(new NextRequest(origin + `/github/Example/Root/tree/${duplicate}`));
   expect(localAlias.status).toBe(301);
   expect(localAlias.headers.get("location")).toBe(origin + canonical);

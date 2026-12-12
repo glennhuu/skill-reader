@@ -112,7 +112,8 @@ export function repositoryAnalyses(repo: Repository, db = getDatabase()) {
   return db.select({
     id: analyses.id, owner: analyses.owner, repo: analyses.repo, skillPath: analyses.skillPath,
     skillName: analyses.skillName, purposeSummary: analyses.purposeSummary, treeSha: analyses.treeSha,
-    status: analyses.status, degraded: analyses.degraded, canonicalCommitSha: analyses.canonicalCommitSha,
+    status: analyses.status, degraded: analyses.degraded, lang: analyses.lang,
+    canonicalCommitSha: analyses.canonicalCommitSha,
   }).from(analyses).where(matchRepo(analyses, repo)).orderBy(desc(analyses.createdAt)).all();
 }
 
