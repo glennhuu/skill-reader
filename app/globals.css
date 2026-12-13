@@ -64,9 +64,9 @@
 .home-bar-inner { min-height: 70px; display: flex; align-items: center; justify-content: space-between; }
 .home-bar a { display: inline-flex; align-items: center; }
 .home-page .home-bar .brand img { width: 145px; height: auto; }
-.home-bar nav { display: flex; align-items: center; margin-inline-end: -6px; }
+.home-bar nav, .barin nav { display: flex; align-items: center; margin-inline-end: -6px; }
 
-.home-github, .language-trigger {
+.project-github, .language-trigger {
   display: grid;
   place-items: center;
   width: 44px;
@@ -74,12 +74,12 @@
   border-radius: 50%;
   user-select: none;
 }
-.home-bar .home-github { justify-content: center; }
-.home-github .icon { width: 22px; height: 22px; }
+.home-bar .project-github { justify-content: center; }
+.project-github .icon { width: 22px; height: 22px; }
 .language-trigger .icon { width: 20px; height: 20px; }
-.home-github:hover, .language-trigger:hover, .language-switch[open] .language-trigger {
-  color: var(--home-green);
-  background: var(--home-hover);
+.project-github:hover, .language-trigger:hover, .language-switch[open] .language-trigger {
+  color: var(--green);
+  background: var(--hover);
 }
 .language-switch { position: relative; }
 .language-trigger { list-style: none; }
@@ -549,6 +549,7 @@
   gap: 12px;
 }
 .barin { min-height: 70px; }
+.barin nav { gap: 8px; flex: none; }
 .crumb { color: var(--soft); font-size: 14px; }
 .crumb a { display: inline-flex; }
 .crumb .brand img { width: 145px; height: auto; }
@@ -1311,4 +1312,9 @@ body:has(> .analysis-navigation-preview) { overflow: hidden; }
   noscript .result-strip { margin-top: 14px; }
   .footprint-popover:hover .footprint-card[hidden],
   .footprint-popover:focus-within .footprint-card[hidden] { display: block; }
+}
+
+@media (max-width: 420px) {
+  .barin .btn span { display: none; }
+  .barin nav { gap: 2px; }
 }

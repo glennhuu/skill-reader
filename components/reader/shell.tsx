@@ -8,6 +8,15 @@ import { encodePath, repoUrl } from "@/lib/routing/paths";
 import { Brand } from "./brand";
 import { Icon } from "./icon";
 
+export const projectUrl = "https://github.com/glennhuu/skill-reader";
+
+export function ProjectLink({ label }: { label: string }) {
+  return <a className="project-github" href={projectUrl} aria-label={label} title={label}
+    rel="noopener noreferrer nofollow">
+    <Icon name="github" />
+  </a>;
+}
+
 export function ReaderShell({ page, children, locale = "en", preview = false }: {
   page: "analysis" | "result" | "directory" | "missing"; children: ReactNode;
   locale?: UiLocale; preview?: boolean;
@@ -20,15 +29,18 @@ export function ReaderShell({ page, children, locale = "en", preview = false }: 
         <div className="crumb">
           <Link href={home}><Brand compact /></Link><b aria-hidden="true">/</b><span>{m.shell[page]}</span>
         </div>
-        {page === "result" && <nav>
-          <Link href={home} className="btn light"><Icon name="plus" />{m.shell.newAnalysis}</Link>
+        {(page === "analysis" || page === "result") && <nav aria-label={m.home.navigation}>
+          {page === "result" && <Link href={home} className="btn light" aria-label={m.shell.newAnalysis}>
+            <Icon name="plus" /><span>{m.shell.newAnalysis}</span>
+          </Link>}
+          <ProjectLink label={m.home.project} />
         </nav>}
       </div>
     </header>
     <main className="reader-main">{children}</main>
     <footer id={preview ? undefined : "foot"} className="reader-foot">
       <span>Skill Reader</span>
-      <a className="foot-link" href="https://github.com/GlennHuu/skill-reader/issues/new"
+      <a className="foot-link" href={projectUrl + "/issues/new"}
         target="_blank" rel="noopener noreferrer nofollow"><Icon name="bug" />Bug Report</a>
     </footer>
   </div>;

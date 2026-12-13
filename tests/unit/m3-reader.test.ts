@@ -8,6 +8,7 @@ import { instanceId, type Flow, type Step } from "../../components/reader/flow-d
 import { layoutFlow } from "../../components/reader/flow-layout";
 import { FootprintSummary } from "../../components/reader/footprint";
 import { ResultWorkspace } from "../../components/reader/result";
+import { ReaderShell } from "../../components/reader/shell";
 import { SkillList } from "../../components/reader/skill-list";
 import { SkillSwitcher } from "../../components/reader/skill-switcher";
 import { syntaxTokens } from "../../components/reader/syntax";
@@ -54,6 +55,15 @@ function flow(id: string, nodes: Step[], edges: Flow["edges"] = []): Flow {
 }
 
 describe("M3 reader", () => {
+  test.each(UI_LOCALES)("analysis and result headers link to Skill Reader on GitHub (%s)", (locale) => {
+    for (const page of ["analysis", "result"] as const) {
+      const html = renderToStaticMarkup(createElement(ReaderShell, { page, locale, children: null }));
+      const header = html.split("</header>")[0];
+      expect(header).toContain('href="https://github.com/glennhuu/skill-reader"');
+      expect(header).toContain(`aria-label="${getMessages(locale).home.project}"`);
+    }
+  });
+
   test("fits expanded child bounds inside their parent and keeps routed edges in the correct coordinate system", () => {
     const guide = flow("guide", [node("same"), node("inner")], [{ id: "go", from: "same", to: "inner", kind: "next", label: null, citations: [] }]);
     const main = flow("main", [node("top", "start"), node("same", "subflow", "guide"), node("bottom", "end")], [

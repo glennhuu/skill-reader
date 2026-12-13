@@ -9,9 +9,9 @@ import { Brand } from "./brand";
 import { HomeForm, LanguageSwitch } from "./home-form";
 import { HomeTour } from "./home-tour";
 import { Icon } from "./icon";
+import { ProjectLink, projectUrl } from "./shell";
 
 const cacheGeneration = randomUUID();
-const projectUrl = "https://github.com/GlennHuu/skill-reader";
 const sampleRepository = "/github/anthropics/skills";
 const sampleArt = [
   <><span className="sample-sheet" /><span className="sample-comment" /></>,
@@ -72,10 +72,7 @@ export async function Home({ locale }: { locale: UiLocale }) {
         <Link href={homePathFor(locale)}><Brand /></Link>
         <nav aria-label={copy.navigation}>
           <LanguageSwitch locale={locale} />
-          <a className="home-github" href={projectUrl} aria-label={copy.project} title={copy.project}
-            rel="noopener noreferrer nofollow">
-            <Icon name="github" />
-          </a>
+          <ProjectLink label={copy.project} />
         </nav>
       </div>
     </header>

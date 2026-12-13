@@ -161,7 +161,7 @@ test("blocks crawlers, seeds a reusable result, and verifies public entry points
   await expect(page.locator(".file-list").getByRole("link", { name: "SKILL.md" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "文件结构" })).toHaveCount(0);
   const report = page.locator("#foot").getByRole("link", { name: "Bug Report" });
-  await expect(report).toHaveAttribute("href", "https://github.com/GlennHuu/skill-reader/issues/new");
+  await expect(report).toHaveAttribute("href", "https://github.com/glennhuu/skill-reader/issues/new");
   await expect(report).toHaveAttribute("rel", "noopener noreferrer nofollow");
   const switcher = page.locator(".skill-switch");
   await switcher.locator("summary").click();
