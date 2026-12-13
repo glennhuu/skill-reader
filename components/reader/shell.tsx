@@ -12,14 +12,14 @@ export const projectUrl = "https://github.com/glennhuu/skill-reader";
 
 export function ProjectLink({ label }: { label: string }) {
   return <a className="project-github" href={projectUrl} aria-label={label} title={label}
-    rel="noopener noreferrer nofollow">
+    target="_blank" rel="noopener noreferrer nofollow">
     <Icon name="github" />
   </a>;
 }
 
-export function ReaderShell({ page, children, locale = "en", preview = false }: {
+export function ReaderShell({ page, children, languageSwitch, locale = "en", preview = false }: {
   page: "analysis" | "result" | "directory" | "missing"; children: ReactNode;
-  locale?: UiLocale; preview?: boolean;
+  locale?: UiLocale; preview?: boolean; languageSwitch?: ReactNode;
 }) {
   const m = getMessages(locale);
   const home = homePathFor(locale);
@@ -30,9 +30,7 @@ export function ReaderShell({ page, children, locale = "en", preview = false }: 
           <Link href={home}><Brand compact /></Link><b aria-hidden="true">/</b><span>{m.shell[page]}</span>
         </div>
         {(page === "analysis" || page === "result") && <nav aria-label={m.home.navigation}>
-          {page === "result" && <Link href={home} className="btn light" aria-label={m.shell.newAnalysis}>
-            <Icon name="plus" /><span>{m.shell.newAnalysis}</span>
-          </Link>}
+          {languageSwitch}
           <ProjectLink label={m.home.project} />
         </nav>}
       </div>

@@ -80,8 +80,7 @@
     "analysis": "Analyzing",
     "result": "Analysis result",
     "directory": "Repository",
-    "missing": "Page not found",
-    "newAnalysis": "New analysis"
+    "missing": "Page not found"
   },
   "result": {
     "unchangedSince": "Content unchanged since commit {sha}",

@@ -7,7 +7,7 @@ import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { diversifyFeatured } from "../../components/reader/home";
-import { LanguageSwitch } from "../../components/reader/home-form";
+import { LanguageSwitch } from "../../components/reader/language-switch";
 import { mockModel } from "../../eval/mock";
 import { seedList, seedSkill } from "../../lib/analysis/seed";
 import { canTriggerAnalysis, isCrawler } from "../../lib/analysis/token";

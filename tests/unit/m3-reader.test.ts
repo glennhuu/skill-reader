@@ -7,6 +7,7 @@ import { resultForReader } from "../../components/reader/data";
 import { instanceId, type Flow, type Step } from "../../components/reader/flow-data";
 import { layoutFlow } from "../../components/reader/flow-layout";
 import { FootprintSummary } from "../../components/reader/footprint";
+import { ResultShell } from "../../components/reader/result-shell";
 import { ResultWorkspace } from "../../components/reader/result";
 import { ReaderShell } from "../../components/reader/shell";
 import { SkillList } from "../../components/reader/skill-list";
@@ -55,11 +56,25 @@ function flow(id: string, nodes: Step[], edges: Flow["edges"] = []): Flow {
 }
 
 describe("M3 reader", () => {
+  test.each(UI_LOCALES)("result menu selects the content language even when the interface is %s", (locale) => {
+    const language = locale === "en" ? "zh-CN" : "en";
+    const html = renderToStaticMarkup(createElement(ResultShell, {
+      initial: { ...repository, kind: "tree", segments: [commitSha] }, locale, language, children: null,
+    }));
+    const header = html.split("</header>")[0];
+    expect(header).toContain(`aria-label="${getMessages(locale).home.form.switchLanguage}"`);
+    expect(header).toContain(`lang="${language}" aria-pressed="true"`);
+    expect(header).toContain(`lang="${locale}" aria-pressed="false"`);
+    expect(header).not.toMatch(/New analysis|新解析/);
+    expect(header.indexOf("language-trigger")).toBeLessThan(header.indexOf("project-github"));
+  });
+
   test.each(UI_LOCALES)("analysis and result headers link to Skill Reader on GitHub (%s)", (locale) => {
     for (const page of ["analysis", "result"] as const) {
       const html = renderToStaticMarkup(createElement(ReaderShell, { page, locale, children: null }));
       const header = html.split("</header>")[0];
       expect(header).toContain('href="https://github.com/glennhuu/skill-reader"');
+      expect(header).toMatch(/<a class="project-github"[^>]*target="_blank"/);
       expect(header).toContain(`aria-label="${getMessages(locale).home.project}"`);
     }
   });

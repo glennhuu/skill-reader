@@ -8,7 +8,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { POST as analyze } from "../../app/api/analyses/route";
 import { POST as resolve } from "../../app/api/resolve/route";
-import { followAnalysis } from "../../components/reader/analysis-client";
+import { followAnalysis, startReanalysis } from "../../components/reader/analysis-client";
 import { getAnalysis, getDatabase } from "../../lib/db/results";
 import { proxy } from "../../proxy";
 
@@ -139,4 +139,16 @@ it("ends a polling fallback immediately when the running job has failed", async 
   vi.stubGlobal("fetch", fetcher);
   await expect(followAnalysis("interrupted", AbortSignal.timeout(1000))).rejects.toThrow("The analysis was interrupted");
   expect(fetcher).toHaveBeenCalledOnce();
+});
+
+it("forces reanalysis of the original version in the selected language", async () => {
+  const target = { owner: "Example", repo: "Root", commitSha: head, skillPath: "Skills/PDF Pack" };
+  const request = vi.fn(async (_url: string, _init: RequestInit) => Response.json({ status: "running" }));
+  vi.stubGlobal("fetch", request);
+  const { signal } = new AbortController();
+  await startReanalysis(target, "token", signal, "zh-CN");
+  expect(request).toHaveBeenCalledOnce();
+  const [url, init] = request.mock.calls[0];
+  expect(url).toBe("/api/analyses");
+  expect(JSON.parse(String(init.body))).toEqual({ ...target, token: "token", retry: true, force: true, lang: "zh-CN" });
 });

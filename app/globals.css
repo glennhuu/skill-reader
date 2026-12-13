@@ -86,16 +86,19 @@
 .language-trigger::-webkit-details-marker { display: none; }
 .language-menu {
   position: absolute;
+  z-index: 20;
   inset: calc(100% + 4px) 0 auto auto;
   min-width: 150px;
   padding: 6px;
-  border: 1px solid var(--home-rule);
+  border: 1px solid var(--rule);
   border-radius: 10px;
   background: white;
   box-shadow: 0 8px 24px #182e2a1f;
 }
 .language-switch:not([open]) .language-menu { display: none; }
-.home-bar .language-option {
+.language-switch .language-option {
+  width: 100%;
+  align-items: center;
   display: flex;
   justify-content: space-between;
   gap: 14px;
@@ -104,8 +107,8 @@
   font-size: 14px;
   white-space: nowrap;
 }
-.language-option:hover, .language-option[aria-current="page"] { background: var(--home-hover); }
-.language-option .icon { width: 14px; height: 14px; color: var(--home-green); }
+.language-option:hover, .language-option[aria-pressed="true"], .language-option[aria-current="page"] { background: var(--hover); }
+.language-option .icon { width: 14px; height: 14px; color: var(--green); }
 
 .home-canvas {
   position: relative;
@@ -549,7 +552,7 @@
   gap: 12px;
 }
 .barin { min-height: 70px; }
-.barin nav { gap: 8px; flex: none; }
+.barin nav { flex: none; }
 .crumb { color: var(--soft); font-size: 14px; }
 .crumb a { display: inline-flex; }
 .crumb .brand img { width: 145px; height: auto; }
@@ -1277,7 +1280,6 @@ body:has(> .analysis-navigation-preview) { overflow: hidden; }
   .barin { min-height: 58px; }
   .crumb { gap: 8px; font-size: 12px; }
   .crumb .brand img { width: 115px; }
-  .barin .btn { min-height: 32px; padding-inline: 7px; font-size: 12px; }
   .run, .results, .directory-page { padding-block: 20px; }
   .page-head { flex-wrap: wrap; }
   .page-head h1 { font-size: 33px; }
@@ -1312,9 +1314,4 @@ body:has(> .analysis-navigation-preview) { overflow: hidden; }
   noscript .result-strip { margin-top: 14px; }
   .footprint-popover:hover .footprint-card[hidden],
   .footprint-popover:focus-within .footprint-card[hidden] { display: block; }
-}
-
-@media (max-width: 420px) {
-  .barin .btn span { display: none; }
-  .barin nav { gap: 2px; }
 }

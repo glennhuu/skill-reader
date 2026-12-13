@@ -10,7 +10,8 @@ import { resultForReader } from "@/components/reader/data";
 import { FootprintSummary } from "@/components/reader/footprint";
 import { Icon } from "@/components/reader/icon";
 import { ResultWorkspace } from "@/components/reader/result";
-import { githubSource, GitHubLink, ReaderPath, ReaderShell } from "@/components/reader/shell";
+import { ResultShell } from "@/components/reader/result-shell";
+import { githubSource, GitHubLink, ReaderPath } from "@/components/reader/shell";
 import { SkillSwitcher } from "@/components/reader/skill-switcher";
 import { canIssueAnalysisToken, isCrawler, issueAnalysisToken } from "@/lib/analysis/token";
 import { hasOtherCommit, loadSavedFiles, repositoryAnalyses } from "@/lib/db/results";
@@ -113,7 +114,7 @@ export default async function TreePage(props: Props) {
     <Icon name={llmFailed ? "warning" : "info"} />
     {llmFailed ? m.result.noticeLlmFailed : m.result.noticeBasic}
   </p>;
-  return <ReaderShell page="result" locale={locale}>
+  return <ResultShell key={result.analysisId + language} initial={initial} locale={locale} language={language}>
     <div className="results studio" lang={language}>
       <ReaderPath repository={source} path={source.skillPath} version={`@${source.canonicalCommitSha.slice(0, 7)}`} versionLast locale={locale}>
         {unchanged && <span>{t(m.result.unchangedSince, { sha: source.canonicalCommitSha.slice(0, 7) })}</span>}
@@ -154,5 +155,5 @@ export default async function TreePage(props: Props) {
         </li>)}</ul>
       </details>}
     </div>
-  </ReaderShell>;
+  </ResultShell>;
 }

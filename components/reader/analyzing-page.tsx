@@ -2,14 +2,14 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { startTransition, useEffect, useEffectEvent, useRef, useState } from "react";
 
 import type { PartialAnalysis, ProgressEvent } from "@/lib/analysis/progress";
 import { getMessages, localizeApiError, t } from "@/lib/i18n";
 import { homePathFor, type UiLocale } from "@/lib/i18n/locale";
 import { treeUrl } from "@/lib/routing/paths";
 import type { MirrorTarget, ReadySkill, Resolution, SkillListing } from "@/lib/routing/resolution";
-import { followAnalysis, resolveAnalysis, startAnalysis } from "./analysis-client";
+import { followAnalysis, resolveAnalysis, startAnalysis, startReanalysis } from "./analysis-client";
 import { AnalysisTracker, PartialView, type StageState } from "./analysis-progress";
 import { analysisName, AnalysisFrame, originalGitHubUrl } from "./analyzing-frame";
 import { Icon } from "./icon";
@@ -37,8 +37,8 @@ export function ResolvedSkillList({ listing, locale = "en" }: { listing: SkillLi
   </ReaderShell>;
 }
 
-export function AnalyzingPage({ initial, preset, initialError, locale = "en" }: {
-  initial: MirrorTarget; preset?: ReadySkill | SkillListing; initialError?: string; locale?: UiLocale;
+export function AnalyzingPage({ initial, preset, initialError, reanalyze = false, locale = "en" }: {
+  initial: MirrorTarget; preset?: ReadySkill | SkillListing; initialError?: string; reanalyze?: boolean; locale?: UiLocale;
 }) {
   const router = useRouter();
   const m = getMessages(locale);
@@ -77,8 +77,9 @@ export function AnalyzingPage({ initial, preset, initialError, locale = "en" }: 
     setDegraded(false);
     try {
       // Resolve again for retries so stale tokens and interrupted jobs both recover.
-      const next = target ?? await resolveAnalysis(initial, signal);
+      const next = target ?? await resolveAnalysis(initial, signal, reanalyze);
       signal.throwIfAborted();
+      if (reanalyze && next.kind !== "ready") throw new Error(m.common.analysisFailed);
       if (next.kind === "repo" || next.kind === "selection") {
         if (window.location.pathname !== next.canonicalUrl) window.history.replaceState(null, "", next.canonicalUrl);
       }
@@ -86,10 +87,13 @@ export function AnalyzingPage({ initial, preset, initialError, locale = "en" }: 
       if (next.kind === "done") setCompleted(next.canonicalUrl);
       if (next.kind !== "ready") return;
       setError(next.error ? localizeApiError(m, { code: next.errorCode, message: next.error }) : undefined);
+      if (reanalyze && !next.analysisId && !next.token) throw new Error(m.common.analysisServiceUnavailable);
       if (!next.analysisId && (!intent || !next.token)) return;
       const job = next.analysisId
         ? await followAnalysis(next.analysisId, signal, receive)
-        : await startAnalysis(next.target, next.token!, signal, retry || Boolean(next.error));
+        : reanalyze
+          ? await startReanalysis(next.target, next.token!, signal, locale)
+          : await startAnalysis(next.target, next.token!, signal, retry || Boolean(next.error));
       if ("status" in job && job.status === "queued") {
         setProgress((current) => ({ ...current, queued: { stage: "queued", status: "queued" } }));
       }
@@ -109,7 +113,7 @@ export function AnalyzingPage({ initial, preset, initialError, locale = "en" }: 
 
   const begin = useEffectEvent(() => {
     const trigger = takeTrigger();
-    const intent = Boolean(trigger);
+    const intent = reanalyze || Boolean(trigger);
     if (typeof trigger?.input === "string") setOriginalInput(trigger.input);
     if (!preset && (!initialError || intent)) void run(undefined, intent);
     else if (preset?.kind === "repo" && intent && preset.items.length === 1 && preset.items[0].skillPath === "") {
@@ -133,11 +137,18 @@ export function AnalyzingPage({ initial, preset, initialError, locale = "en" }: 
   useEffect(() => {
     if (!completed) return;
     const timer = window.setTimeout(() => {
-      if (window.location.pathname === completed) router.refresh();
-      else router.replace(completed);
+      if (window.location.pathname !== completed) router.replace(completed);
+      else if (!reanalyze) router.refresh();
+      else startTransition(() => {
+        // A new content language remounts ResultShell. If the old result was
+        // retained, this instance survives the refresh and offers a retry.
+        router.refresh();
+        setCompleted(undefined);
+        setError(m.common.analysisFailed);
+      });
     }, window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 450);
     return () => window.clearTimeout(timer);
-  }, [completed, router]);
+  }, [completed, router, reanalyze, m.common.analysisFailed]);
 
   useEffect(() => {
     if (!busy && !completed) return;

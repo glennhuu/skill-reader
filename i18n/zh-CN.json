@@ -80,8 +80,7 @@
     "analysis": "解析中",
     "result": "解析结果",
     "directory": "仓库目录",
-    "missing": "页面缺失",
-    "newAnalysis": "新解析"
+    "missing": "页面缺失"
   },
   "result": {
     "unchangedSince": "此版本内容自 commit {sha} 起未变化",

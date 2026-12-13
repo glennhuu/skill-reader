@@ -69,6 +69,10 @@ export async function startAnalysis(
   return data;
 }
 
+export function startReanalysis(target: AnalysisTarget, token: string, signal: AbortSignal, lang: ContentLanguage) {
+  return startAnalysis(target, token, signal, true, lang, true);
+}
+
 async function pollAnalysis(
   id: string,
   signal: AbortSignal,

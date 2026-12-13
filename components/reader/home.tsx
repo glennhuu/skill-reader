@@ -6,9 +6,10 @@ import { featuredResults, getDatabase } from "@/lib/db/results";
 import { getMessages } from "@/lib/i18n";
 import { homePathFor, type UiLocale } from "@/lib/i18n/locale";
 import { Brand } from "./brand";
-import { HomeForm, LanguageSwitch } from "./home-form";
+import { HomeForm } from "./home-form";
 import { HomeTour } from "./home-tour";
 import { Icon } from "./icon";
+import { LanguageSwitch } from "./language-switch";
 import { ProjectLink, projectUrl } from "./shell";
 
 const cacheGeneration = randomUUID();

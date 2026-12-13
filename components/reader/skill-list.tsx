@@ -10,7 +10,7 @@ import type { ContentLanguage } from "@/lib/lang";
 import { parseGitHubInput, type Repository } from "@/lib/routing/input";
 import { treeUrl } from "@/lib/routing/paths";
 import type { MirrorTarget } from "@/lib/routing/resolution";
-import { resolveAnalysis, startAnalysis } from "./analysis-client";
+import { resolveAnalysis, startReanalysis } from "./analysis-client";
 import { useAnalysisNavigation } from "./analysis-navigation";
 import { Icon } from "./icon";
 import { clearInApp } from "./navigation";
@@ -149,7 +149,7 @@ export function SkillList({ items, repository, commitSha, canAnalyze, locale = "
       if (!resolved.token) {
         throw new Error(m.common.analysisServiceUnavailable);
       }
-      const job = await startAnalysis(resolved.target, resolved.token, controller.signal, true, lang, true);
+      const job = await startReanalysis(resolved.target, resolved.token, controller.signal, lang);
       clearInApp();
       window.location.assign(job.canonicalUrl);
     } catch (failure) {
