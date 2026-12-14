@@ -36,6 +36,16 @@ describe("environment configuration", () => {
     expect(parsed.GITHUB_PROXY_URL).toBeUndefined();
   });
 
+  it("accepts an optional GA4 measurement ID and rejects unsafe values", () => {
+    const parse = (id?: string) => parseEnv({ ...required, GA_MEASUREMENT_ID: id }).GA_MEASUREMENT_ID;
+    expect(parse()).toBeUndefined();
+    expect(parse("  ")).toBeUndefined();
+    expect(parse(" G-ABC1234567 ")).toBe("G-ABC1234567");
+    for (const id of ["UA-12345", "G-", "G-ABC</script>"]) {
+      expect(() => parse(id)).toThrow(/GA_MEASUREMENT_ID/);
+    }
+  });
+
   it("reports missing required values together and points to the example", () => {
     expect(() => parseEnv({ SITE_URL: " " })).toThrow(
       /\.env\.example[\s\S]*DATABASE_URL：缺少必填值[\s\S]*SITE_URL：缺少必填值/,

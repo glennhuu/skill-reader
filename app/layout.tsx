@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import type { ReactNode } from "react";
 
+import { GoogleAnalytics } from "@/components/google-analytics";
 import { getMessages } from "@/lib/i18n";
 import { homeLanguageHeader, isUiLocale, uiLocaleHeader } from "@/lib/i18n/locale";
 
@@ -25,7 +26,10 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const header = requested.get(uiLocaleHeader) ?? requested.get(homeLanguageHeader);
   return (
     <html lang={isUiLocale(header) ? header : "en"}>
-      <body>{children}</body>
+      <body>
+        {children}
+        <GoogleAnalytics />
+      </body>
     </html>
   );
 }

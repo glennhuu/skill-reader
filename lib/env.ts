@@ -31,6 +31,7 @@ const storageSchema = z.object({
 
 const envSchema = storageSchema.extend({
   SITE_URL: httpUrl,
+  GA_MEASUREMENT_ID: z.string().regex(/^G-[A-Z0-9]+$/, "必须是 G- 开头的 GA4 衡量 ID").optional(),
   ANALYSIS_TOKEN_SECRET: z.string().optional(),
   LLM_PROVIDER: z.enum(["openai", "anthropic"]).default("openai"),
   LLM_MODEL: z.string().optional(),
